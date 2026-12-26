@@ -58,6 +58,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -589,23 +590,25 @@ class OverlayController(
     }
 
     private fun toggleCaptions() {
-        if (!PrivilegedManager.isReady) {
-            // The write needs the privileged backend, so with none bound the button lands the user
-            // on the real toggle rather than flipping nothing.
-            Toast.makeText(context, strings.captionsNeedPrivilege, Toast.LENGTH_LONG).show()
-            openCaptionSettings()
-            return
-        }
         scope.launch {
+            if (!PrivilegedManager.isReady) {
+                // Shizuku may simply not be bound yet in this process: ask again and wait briefly.
+                PrivilegedManager.retry()
+                var waited = 0
+                while (!PrivilegedManager.isReady && waited < 30) {
+                    delay(100)
+                    waited++
+                }
+            }
             val next = !captionsEnabled()
-            // A delivered write retints on the spot; anything else (a bound service still running
-            // code from before this feature existed drops the unknown transaction silently) falls
-            // back to the real toggle rather than leaving a button that does nothing.
-            val written = runCatching { PrivilegedManager.setCaptionsEnabled(next) }.getOrDefault(false)
+            val written = PrivilegedManager.isReady &&
+                runCatching { PrivilegedManager.setCaptionsEnabled(next) }.getOrDefault(false)
             if (written) {
                 captionsLastSet = next
                 refreshCaptionButton()
             } else {
+                // Without the privileged write, say why and land on the system's own toggle.
+                Toast.makeText(context, strings.captionsNeedPrivilege, Toast.LENGTH_LONG).show()
                 openCaptionSettings()
             }
         }
@@ -3519,6 +3522,14 @@ class OverlayController(
         makeCaptionButton()?.let {
             it.setPadding(dp(9), dp(4), dp(9), dp(12))
             card.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+
+        if (callMode && !prefs.isOpenExpandedEnabled()) {
+            // Compact mode: just the call column, without the second media column.
+            secondarySlider = null
+            mediaColumnSlider = null
+            container.addView(card, LinearLayout.LayoutParams(cardW, LinearLayout.LayoutParams.WRAP_CONTENT))
+            return
         }
 
         if (!callMode) {

@@ -205,7 +205,7 @@ object PortugueseStrings : Strings() {
     override val geometryRoundness get() = "Arredondamento das barras"
     override val geometryReset get() = "Repor o tamanho"
 
-    override val captionsNeedPrivilege get() = "Ativar as legendas aqui requer Shizuku ou root."
+    override val captionsNeedPrivilege get() = "Não foi possível alterar as legendas. Verifique se o Shizuku está ativo e o Volume++ autorizado."
     override val lookSliderBg get() = "Fundo do painel de controlos"
     override val lookSliderBgDetail get() = "Fundo atrás dos controlos de volume."
     override val lookCombine get() = "Combinar fundos dos painéis"
@@ -218,6 +218,9 @@ object PortugueseStrings : Strings() {
     override val lookGradientDetail get() = "Mistura a cor do painel com a secundária."
     override val lookOpacity get() = "Opacidade do painel"
     override val lookBorder get() = "Borda do painel"
+    override val openModeTitle get() = "Ao abrir o painel"
+    override val openModeCompact get() = "Compacto: só o controlo ativo"
+    override val openModeExpanded get() = "Expandido: todos os controlos"
     override val themeTitle get() = "Temas"
     override val themeName get() = "Nome do tema"
     override val themeSave get() = "Guardar atual"

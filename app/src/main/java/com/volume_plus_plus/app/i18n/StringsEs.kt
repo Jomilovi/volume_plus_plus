@@ -200,7 +200,7 @@ object SpanishStrings : Strings() {
     override val geometryRoundness get() = "Redondez de las barras"
     override val geometryReset get() = "Restaurar tamaño original"
 
-    override val captionsNeedPrivilege get() = "Para activar subtítulos desde aquí se necesita Shizuku o root."
+    override val captionsNeedPrivilege get() = "No se pudo cambiar los subtítulos. Revisa que Shizuku esté activo y Volume++ autorizado."
     override val lookSliderBg get() = "Fondos del panel de deslizadores"
     override val lookSliderBgDetail get() = "Fondos detrás de los deslizadores de volumen."
     override val lookCombine get() = "Combinar fondo de los paneles"
@@ -213,6 +213,9 @@ object SpanishStrings : Strings() {
     override val lookGradientDetail get() = "Mezcla el color del panel con el color secundario."
     override val lookOpacity get() = "Opacidad del panel"
     override val lookBorder get() = "Borde del panel"
+    override val openModeTitle get() = "Al abrir el panel"
+    override val openModeCompact get() = "Compacto: solo el control activo"
+    override val openModeExpanded get() = "Expandido: todos los controles"
     override val themeTitle get() = "Temas"
     override val themeName get() = "Nombre del tema"
     override val themeSave get() = "Guardar actual"

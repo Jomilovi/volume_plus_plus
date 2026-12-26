@@ -236,7 +236,7 @@ open class Strings {
     open val geometryRoundness get() = "Slider roundness"
     open val geometryReset get() = "Restore default size"
 
-    open val captionsNeedPrivilege get() = "Turning captions on from here needs Shizuku or root."
+    open val captionsNeedPrivilege get() = "Captions weren't toggled. Check that Shizuku is running and Volume++ is authorised."
     open val lookSliderBg get() = "Slider panel background"
     open val lookSliderBgDetail get() = "Background behind the volume sliders."
     open val lookCombine get() = "Combine panel backgrounds"
@@ -249,6 +249,9 @@ open class Strings {
     open val lookGradientDetail get() = "Blend the panel color with the secondary color."
     open val lookOpacity get() = "Panel opacity"
     open val lookBorder get() = "Panel border"
+    open val openModeTitle get() = "When the panel opens"
+    open val openModeCompact get() = "Compact: active control only"
+    open val openModeExpanded get() = "Expanded: all controls"
     open val themeTitle get() = "Themes"
     open val themeName get() = "Theme name"
     open val themeSave get() = "Save current"

@@ -387,16 +387,10 @@ private fun OverlaySetup(
         }
         // Applies to every skin — the 7–8 panel expands in place rather than into a sheet, but a
         // first press can still open it with every row already showing.
-        SettingSwitch(
-            title = s.overlayOpenExpanded,
-            subtitle = s.overlayOpenExpandedDetail,
-            checked = openExpanded,
-            enabled = styleEnabled,
-            onCheckedChange = {
-                openExpanded = it
-                prefs.setOpenExpandedEnabled(it)
-            },
-        )
+        OpenModeCard(expanded = openExpanded, enabled = styleEnabled) {
+            openExpanded = it
+            prefs.setOpenExpandedEnabled(it)
+        }
         // Applies to every skin: each renderer places its per-app box relative to the stream rows.
         SettingSwitch(
             title = s.overlayAppsFirst,
@@ -684,6 +678,33 @@ private fun SettingSlider(
  * animation driving it makes the row pulse — used to point the user at one specific setting.
  * [info] adds the ⓘ button that explains, in plain words, what the switch actually does.
  */
+/** Chooses what the first volume-key press shows: the active control only, or every control. */
+@Composable
+private fun OpenModeCard(expanded: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    val s = strings()
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 4.dp),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(s.openModeTitle, style = MaterialTheme.typography.bodyLarge)
+            listOf(false to s.openModeCompact, true to s.openModeExpanded).forEach { (value, label) ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectable(selected = expanded == value, enabled = enabled) { onChange(value) },
+                ) {
+                    RadioButton(selected = expanded == value, onClick = { onChange(value) }, enabled = enabled)
+                    Text(label)
+                }
+            }
+        }
+    }
+}
+
 /** Size, margin and corner sliders for the Android 12–16 panel. */
 @Composable
 private fun PanelGeometrySettings(prefs: OverlayPrefs, enabled: Boolean) {

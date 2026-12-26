@@ -205,7 +205,7 @@ object FrenchStrings : Strings() {
     override val geometryRoundness get() = "Arrondi des curseurs"
     override val geometryReset get() = "Rétablir la taille"
 
-    override val captionsNeedPrivilege get() = "Activer les sous-titres ici nécessite Shizuku ou root."
+    override val captionsNeedPrivilege get() = "Sous-titres inchangés. Vérifiez que Shizuku fonctionne et que Volume++ est autorisé."
     override val lookSliderBg get() = "Fond du panneau de curseurs"
     override val lookSliderBgDetail get() = "Fond derrière les curseurs de volume."
     override val lookCombine get() = "Combiner les fonds"
@@ -218,6 +218,9 @@ object FrenchStrings : Strings() {
     override val lookGradientDetail get() = "Mélange la couleur du panneau avec la secondaire."
     override val lookOpacity get() = "Opacité du panneau"
     override val lookBorder get() = "Bordure du panneau"
+    override val openModeTitle get() = "Ouverture du panneau"
+    override val openModeCompact get() = "Compact : curseur actif uniquement"
+    override val openModeExpanded get() = "Déplié : tous les curseurs"
     override val themeTitle get() = "Thèmes"
     override val themeName get() = "Nom du thème"
     override val themeSave get() = "Enregistrer"
