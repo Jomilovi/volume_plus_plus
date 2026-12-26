@@ -46,6 +46,8 @@ import androidx.core.graphics.drawable.DrawableCompat
 import com.volume_plus_plus.app.R
 import com.volume_plus_plus.app.data.OverlayCustomizationPrefs
 import com.volume_plus_plus.app.data.OverlayPrefs
+import com.volume_plus_plus.app.data.StreamRow
+import com.volume_plus_plus.app.data.arrangeStreams
 import com.volume_plus_plus.app.config.AppSettings
 import com.volume_plus_plus.app.i18n.Localization
 import com.volume_plus_plus.app.privileged.PrivilegedManager
@@ -1695,7 +1697,7 @@ class OverlayController(
             // in the reference, so the tie would drag a slider the user can see.
             tieCall = !callMode,
             afterChange = { refreshAlarmsOnlyFooter() },
-        ) {}
+        ) { toggleExpand() }
         genericRingSlider = ring
 
         val alarm = streamSlider(
@@ -1705,7 +1707,7 @@ class OverlayController(
             if (seven) null else strings.streamAlarm,
             ChevronDir.NONE,
             mutedIcon = tintedIcon(R.drawable.ic_stream_alarm_off),
-        ) {}
+        ) { toggleExpand() }
 
         // Per-app sliders live in their own box so the "Alarms only" footer stays last even though
         // they load asynchronously.
@@ -1713,11 +1715,15 @@ class OverlayController(
 
         // Rows in expanded display order (Ring, Media, Alarm on Android 7), with a call's row appended
         // to the end as the reference has it.
-        val streamRows = listOfNotNull(
-            if (seven) ring else media,
-            if (seven) media else ring,
-            alarm,
-            call,
+        val mediaRow = StreamRow.MEDIA to media
+        val ringRow = StreamRow.RING to ring
+        val streamRows = arrangedStreams(
+            listOfNotNull(
+                if (seven) ringRow else mediaRow,
+                if (seven) mediaRow else ringRow,
+                StreamRow.ALARM to alarm,
+                call?.let { StreamRow.CALL to it },
+            ),
         )
         // The row a collapse leaves on screen, and the one selected on open: the one the keys drive,
         // which during a call is the Call row wherever it sits in the list above.
@@ -2252,36 +2258,52 @@ class OverlayController(
         val rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         // The sheet rows use the outlined icon set (hollow-head note, hollow handset, outlined
         // bell) across Android 11–14; 9 and 10 hide the row icons entirely.
-        addStreamRow911(rows, R.drawable.ic_stream_media_outline, strings.panelRowMedia, AudioManager.STREAM_MUSIC)
+        val media = streamGroup()
+        addStreamRow911(media, R.drawable.ic_stream_media_outline, strings.panelRowMedia, AudioManager.STREAM_MUSIC)
         // Directly under Media, which is what the volume keys still drive while this sheet is open —
         // without it a press at maximum would do nothing visible at all.
-        addBoostBar(rows, index = rows.childCount, vertical = false, showLabel = true)
-        addStreamRow911(rows, R.drawable.ic_stream_call_outline, strings.panelRowCall, AudioManager.STREAM_VOICE_CALL)
+        addBoostBar(media, index = media.childCount, vertical = false, showLabel = true)
+        val call = streamGroup()
+        addStreamRow911(call, R.drawable.ic_stream_call_outline, strings.panelRowCall, AudioManager.STREAM_VOICE_CALL)
+        val ring = streamGroup()
+        var notification: LinearLayout? = null
         if (isModernSheet() && isAndroid14IconSet()) {
             // Android 14 draws Ring as the ringing handset; unlike Media it keeps that icon even
             // at zero — the stock sheet doesn't slash it, it just hands off to the disabled
             // Notification row below.
             addStreamRow911(
-                rows,
+                ring,
                 R.drawable.ic_stream_ring_phone,
                 strings.panelRowRing,
                 AudioManager.STREAM_RING,
                 afterChange = { refreshExpandedNotificationAvailability() },
             )
+            val group = streamGroup()
+            notification = group
             val (notifRow, notif) =
-                addStreamRow911(rows, R.drawable.ic_stream_notification, strings.panelRowNotification, AudioManager.STREAM_NOTIFICATION)
+                addStreamRow911(group, R.drawable.ic_stream_notification, strings.panelRowNotification, AudioManager.STREAM_NOTIFICATION)
             val disabled = disabledNotificationRow911()
             notifSlider = notif
             notifSliderRow = notifRow
             notifDisabledRow = disabled
-            rows.addView(disabled, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            group.addView(disabled, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             refreshExpandedNotificationAvailability()
         } else {
             // The outlined bell is what both the Android 9–11 and Android 12 sheets actually drew
             // (AOSP's ic_volume_ringer is unchanged through 13).
-            addStreamRow911(rows, R.drawable.ic_stream_ring_outline, strings.panelRowRingNotification, AudioManager.STREAM_RING, tieNotification = true)
+            addStreamRow911(ring, R.drawable.ic_stream_ring_outline, strings.panelRowRingNotification, AudioManager.STREAM_RING, tieNotification = true)
         }
-        addStreamRow911(rows, R.drawable.ic_stream_alarm, strings.panelRowAlarm, AudioManager.STREAM_ALARM)
+        val alarm = streamGroup()
+        addStreamRow911(alarm, R.drawable.ic_stream_alarm, strings.panelRowAlarm, AudioManager.STREAM_ALARM)
+        arrangedStreams(
+            listOfNotNull(
+                StreamRow.MEDIA to media,
+                StreamRow.CALL to call,
+                StreamRow.RING to ring,
+                notification?.let { StreamRow.NOTIFICATION to it },
+                StreamRow.ALARM to alarm,
+            ),
+        ).forEach { rows.addView(it) }
 
         // Per-app sliders (Volume++'s reason for existing) are appended in the same native row
         // style — at the head of the rows when "App sliders first" is on, else below the streams.
@@ -2328,6 +2350,11 @@ class OverlayController(
         )
         return scroll
     }
+
+    private fun streamGroup() = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+
+    private fun <T> arrangedStreams(rows: List<Pair<StreamRow, T>>): List<T> =
+        arrangeStreams(rows, prefs.getStreamOrder(), prefs.getHiddenStreams(), callPanel())
 
     private fun addStreamRow911(
         container: LinearLayout,
@@ -2604,16 +2631,19 @@ class OverlayController(
         }
 
         // Media keeps the note icon, switching only to Android 15's crossed speaker at mute.
-        addPillRow(body, R.drawable.ic_stream_media, strings.streamMedia, AudioManager.STREAM_MUSIC, mutedIconRes = R.drawable.ic_ring_megaphone_off)
+        val media = streamGroup()
+        addPillRow(media, R.drawable.ic_stream_media, strings.streamMedia, AudioManager.STREAM_MUSIC, mutedIconRes = R.drawable.ic_ring_megaphone_off)
         // Under Media, which the volume keys still drive while this sheet is open.
-        addBoostBar(body, index = body.childCount, vertical = false, showLabel = true)
+        addBoostBar(media, index = media.childCount, vertical = false, showLabel = true)
         // 16 has already placed the call at the top; 15 keeps it here, second.
-        if (!foldCall) addPillRow(rows, R.drawable.ic_stream_call, strings.streamCall, AudioManager.STREAM_VOICE_CALL)
+        val call = if (foldCall) null else streamGroup()
+        if (call != null) addPillRow(call, R.drawable.ic_stream_call, strings.streamCall, AudioManager.STREAM_VOICE_CALL)
         // Ring swaps to the vibrate icon at zero; muting it makes Notification unavailable live;
         // raising it back
         // restores the Notification slider — matching the OS's linked ring/notification behaviour.
+        val ring = streamGroup()
         addPillRow(
-            body, R.drawable.ic_stream_ring_phone, strings.streamRing, AudioManager.STREAM_RING,
+            ring, R.drawable.ic_stream_ring_phone, strings.streamRing, AudioManager.STREAM_RING,
             mutedIconRes = R.drawable.ic_ring_vibrate,
             afterChange = { refreshNotificationAvailability() },
         )
@@ -2624,10 +2654,21 @@ class OverlayController(
         notifSlider = notif
         notifSliderRow = notif
         notifDisabledRow = notifDisabled
-        body.addView(notif, pillRowParams())
-        body.addView(notifDisabled, pillRowParams())
+        val notification = streamGroup()
+        notification.addView(notif, pillRowParams())
+        notification.addView(notifDisabled, pillRowParams())
         refreshNotificationAvailability()
-        addPillRow(body, R.drawable.ic_stream_alarm, strings.streamAlarm, AudioManager.STREAM_ALARM)
+        val alarm = streamGroup()
+        addPillRow(alarm, R.drawable.ic_stream_alarm, strings.streamAlarm, AudioManager.STREAM_ALARM)
+        arrangedStreams(
+            listOfNotNull(
+                StreamRow.MEDIA to media,
+                call?.let { StreamRow.CALL to it },
+                StreamRow.RING to ring,
+                StreamRow.NOTIFICATION to notification,
+                StreamRow.ALARM to alarm,
+            ),
+        ).forEach { body.addView(it) }
 
         // "App sliders first" puts the per-app box at the head of the slider rows: index 0 of the
         // folded [body] while a call leads the sheet, else just under the "Audio will play on"

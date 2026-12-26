@@ -146,6 +146,33 @@ class OverlayPrefs(context: Context) {
         prefs.edit().putBoolean(KEY_REMEMBER_APP_VOLUMES, enabled).apply()
     }
 
+    /** The user's order for the stream rows, or null to keep each skin's stock order. */
+    fun getStreamOrder(): List<StreamRow>? {
+        val saved = prefs.getString(KEY_STREAM_ORDER, null) ?: return null
+        val rows = saved.split(',').mapNotNull { name -> StreamRow.entries.find { it.name == name } }
+        return (rows + StreamRow.entries).distinct()
+    }
+
+    fun setStreamOrder(order: List<StreamRow>) {
+        prefs.edit { putString(KEY_STREAM_ORDER, order.joinToString(",") { it.name }) }
+    }
+
+    fun getHiddenStreams(): Set<StreamRow> {
+        val saved = prefs.getStringSet(KEY_HIDDEN_STREAMS, null).orEmpty()
+        return StreamRow.entries.filter { it.name in saved }.toSet()
+    }
+
+    fun setHiddenStreams(hidden: Set<StreamRow>) {
+        prefs.edit { putStringSet(KEY_HIDDEN_STREAMS, hidden.map { it.name }.toSet()) }
+    }
+
+    fun resetStreamLayout() {
+        prefs.edit {
+            remove(KEY_STREAM_ORDER)
+            remove(KEY_HIDDEN_STREAMS)
+        }
+    }
+
     /** Multiplier for the slider's follow speed while a held key is still stepping. */
     fun getHoldFollowScale(): Float = prefs.getFloat(KEY_HOLD_FOLLOW_SCALE, 1f)
 
@@ -184,6 +211,8 @@ class OverlayPrefs(context: Context) {
         const val KEY_OPEN_EXPANDED = "open_expanded"
         const val KEY_LIVE_CAPTION_BUTTON = "live_caption_button"
         const val KEY_APPS_FIRST = "apps_first"
+        const val KEY_STREAM_ORDER = "stream_order"
+        const val KEY_HIDDEN_STREAMS = "hidden_streams"
         const val KEY_REMEMBER_APP_VOLUMES = "remember_app_volumes"
         const val KEY_MEDIA_BOOST = "media_boost"
         const val KEY_MEDIA_BOOST_MAX_STEPS = "media_boost_max_steps"

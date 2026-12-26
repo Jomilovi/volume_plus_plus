@@ -68,6 +68,7 @@ import com.volume_plus_plus.app.audio.BoostPolicy
 import com.volume_plus_plus.app.config.AppConfig
 import com.volume_plus_plus.app.data.OverlayCustomizationPrefs
 import com.volume_plus_plus.app.data.OverlayPrefs
+import com.volume_plus_plus.app.data.StreamRow
 import com.volume_plus_plus.app.i18n.strings
 import com.volume_plus_plus.app.overlay.AppVolumeController
 import com.volume_plus_plus.app.overlay.EditOrientation
@@ -406,6 +407,7 @@ private fun OverlaySetup(
                 prefs.setAppsFirstEnabled(it)
             },
         )
+        StreamLayoutCard(prefs = prefs, enabled = styleEnabled)
         // Only offered where the device has Live Caption at all — elsewhere the button would
         // toggle nothing, so there is nothing to switch on.
         if (hasLiveCaption) {
@@ -678,6 +680,76 @@ private fun SettingSlider(
  * animation driving it makes the row pulse — used to point the user at one specific setting.
  * [info] adds the ⓘ button that explains, in plain words, what the switch actually does.
  */
+/** Lets the user show, hide and reorder the stream sliders of the expanded panel. */
+@Composable
+private fun StreamLayoutCard(prefs: OverlayPrefs, enabled: Boolean) {
+    val s = strings()
+    var order by remember { mutableStateOf(prefs.getStreamOrder() ?: StreamRow.entries.toList()) }
+    var hidden by remember { mutableStateOf(prefs.getHiddenStreams()) }
+
+    fun move(from: Int, to: Int) {
+        order = order.toMutableList().apply { add(to, removeAt(from)) }
+        prefs.setStreamOrder(order)
+    }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 4.dp),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(s.overlayStreamsTitle, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                s.overlayStreamsDetail,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            order.forEachIndexed { index, row ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = when (row) {
+                            StreamRow.MEDIA -> s.streamMedia
+                            StreamRow.CALL -> s.streamCall
+                            StreamRow.RING -> s.streamRing
+                            StreamRow.NOTIFICATION -> s.streamNotification
+                            StreamRow.ALARM -> s.streamAlarm
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { move(index, index - 1) }, enabled = enabled && index > 0) {
+                        Text("\u2191")
+                    }
+                    TextButton(
+                        onClick = { move(index, index + 1) },
+                        enabled = enabled && index < order.lastIndex,
+                    ) {
+                        Text("\u2193")
+                    }
+                    Switch(
+                        checked = row == StreamRow.MEDIA || row !in hidden,
+                        enabled = enabled && row != StreamRow.MEDIA,
+                        onCheckedChange = { show ->
+                            hidden = if (show) hidden - row else hidden + row
+                            prefs.setHiddenStreams(hidden)
+                        },
+                    )
+                }
+            }
+            TextButton(
+                enabled = enabled,
+                onClick = {
+                    prefs.resetStreamLayout()
+                    order = StreamRow.entries.toList()
+                    hidden = emptySet()
+                },
+            ) {
+                Text(s.overlayStreamsReset)
+            }
+        }
+    }
+}
+
 @Composable
 private fun SettingSwitch(
     title: String,

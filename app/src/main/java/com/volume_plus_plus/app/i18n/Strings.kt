@@ -228,6 +228,10 @@ open class Strings {
         "A first volume-key press opens the full sheet — every stream and a slider per playing " +
             "app — instead of the compact panel."
 
+    open val overlayStreamsTitle get() = "Panel sliders"
+    open val overlayStreamsDetail get() = "Show, hide and reorder the sliders of the expanded panel. Media always stays visible."
+    open val overlayStreamsReset get() = "Restore default order"
+
     open val overlayAppsFirst get() = "App sliders first"
     open val overlayAppsFirstDetail get() =
         "In the expanded sheet, sliders for playing apps sit above the Media/Ring/Alarm " +

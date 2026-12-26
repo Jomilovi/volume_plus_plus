@@ -197,6 +197,10 @@ object PortugueseStrings : Strings() {
         "O primeiro toque numa tecla de volume abre o painel completo — cada canal e um " +
             "controlo por app em reprodução — em vez do painel compacto."
 
+    override val overlayStreamsTitle get() = "Controlos do painel"
+    override val overlayStreamsDetail get() = "Mostrar, ocultar e reordenar os controlos do painel expandido. O multimédia fica sempre visível."
+    override val overlayStreamsReset get() = "Repor a ordem original"
+
     override val overlayAppsFirst get() = "Controlos de apps primeiro"
     override val overlayAppsFirstDetail get() =
         "No painel expandido, os controlos das apps em reprodução ficam acima das linhas " +

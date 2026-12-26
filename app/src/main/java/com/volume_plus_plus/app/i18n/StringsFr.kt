@@ -197,6 +197,10 @@ object FrenchStrings : Strings() {
         "Une première pression sur une touche de volume ouvre le panneau complet — chaque " +
             "flux et un curseur par application en cours de lecture — au lieu du panneau compact."
 
+    override val overlayStreamsTitle get() = "Curseurs du panneau"
+    override val overlayStreamsDetail get() = "Afficher, masquer et réordonner les curseurs du panneau déplié. Le média reste toujours visible."
+    override val overlayStreamsReset get() = "Rétablir l'ordre d'origine"
+
     override val overlayAppsFirst get() = "Curseurs d'apps en premier"
     override val overlayAppsFirstDetail get() =
         "Dans le panneau déplié, les curseurs des applications en cours de lecture sont " +
