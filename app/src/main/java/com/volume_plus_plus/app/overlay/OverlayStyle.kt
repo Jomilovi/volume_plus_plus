@@ -196,6 +196,8 @@ data class OverlayStyle(
     /** Height of the collapsed vertical slider and of the expanded sheet's rows (Android 12–16). */
     val barHeightDp: Int = 188,
     val rowHeightDp: Int = 52,
+    /** Draw the level as a percentage on every slider. */
+    val showPercent: Boolean = false,
 )
 
 /**

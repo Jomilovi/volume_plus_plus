@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="open_panel"
+        android:icon="@drawable/ic_nav_volume"
+        android:shortcutShortLabel="@string/shortcut_panel">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.volume_plus_plus.app"
+            android:targetClass="com.volume_plus_plus.app.ui.PanelTrampolineActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="mute_media"
+        android:icon="@drawable/ic_nav_volume"
+        android:shortcutShortLabel="@string/shortcut_mute">
+        <intent
+            android:action="com.volume_plus_plus.app.MUTE_MEDIA"
+            android:targetPackage="com.volume_plus_plus.app"
+            android:targetClass="com.volume_plus_plus.app.ui.PanelTrampolineActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="toggle_ringer"
+        android:icon="@drawable/ic_nav_volume"
+        android:shortcutShortLabel="@string/shortcut_ringer">
+        <intent
+            android:action="com.volume_plus_plus.app.TOGGLE_RINGER"
+            android:targetPackage="com.volume_plus_plus.app"
+            android:targetClass="com.volume_plus_plus.app.ui.PanelTrampolineActivity" />
+    </shortcut>
+</shortcuts>

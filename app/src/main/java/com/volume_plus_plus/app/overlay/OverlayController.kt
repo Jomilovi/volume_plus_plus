@@ -232,7 +232,7 @@ class OverlayController(
             }
             else -> base
         }
-        return applyGeometry(themed.applyColors(activeColors()))
+        return applyGeometry(themed.applyColors(activeColors())).copy(showPercent = prefs.isShowPercentEnabled())
     }
 
     private fun applyGeometry(style: OverlayStyle): OverlayStyle {

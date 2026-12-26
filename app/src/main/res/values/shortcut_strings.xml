@@ -1,0 +1,5 @@
+<resources>
+    <string name="shortcut_panel">Open panel</string>
+    <string name="shortcut_mute">Mute media</string>
+    <string name="shortcut_ringer">Ring / vibrate</string>
+</resources>

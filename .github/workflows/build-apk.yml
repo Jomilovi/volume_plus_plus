@@ -30,11 +30,17 @@ jobs:
             fi
           fi
       - run: chmod +x gradlew && ./gradlew testDebugUnitTest assembleDebug
+      - name: Name the APK
+        run: cp app/build/outputs/apk/debug/*.apk "VolumePlusPlus-${GITHUB_RUN_NUMBER}.apk"
+      # Downloadable from the run page as a plain .apk, without a zip around it.
+      - uses: actions/upload-artifact@v7
+        with:
+          path: VolumePlusPlus-${{ github.run_number }}.apk
+          archive: false
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/*.apk "VolumePlusPlus-${GITHUB_RUN_NUMBER}.apk"
           if gh release view "build-${GITHUB_RUN_NUMBER}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "build-${GITHUB_RUN_NUMBER}" "VolumePlusPlus-${GITHUB_RUN_NUMBER}.apk" --repo "$GITHUB_REPOSITORY" --clobber
             exit 0

@@ -221,6 +221,49 @@ class OverlayPrefs(context: Context) {
         }
     }
 
+    fun isShowPercentEnabled(): Boolean = prefs.getBoolean("show_percent", false)
+
+    fun setShowPercentEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean("show_percent", enabled) }
+    }
+
+    // ── floating trigger ────────────────────────────────────────────────────────────────────────
+
+    fun isTriggerEnabled(): Boolean = prefs.getBoolean("trigger_enabled", false)
+
+    fun setTriggerEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean("trigger_enabled", enabled) }
+    }
+
+    fun getTriggerSize(): Float = prefs.getFloat("trigger_size", 1f).coerceIn(0.6f, 2f)
+
+    fun getTriggerOpacity(): Float = prefs.getFloat("trigger_opacity", 0.7f).coerceIn(0.2f, 1f)
+
+    fun setTriggerLook(size: Float, opacity: Float) {
+        prefs.edit {
+            putFloat("trigger_size", size)
+            putFloat("trigger_opacity", opacity)
+        }
+    }
+
+    fun isTriggerOnLeft(): Boolean = prefs.getBoolean("trigger_left", false)
+
+    /** Vertical position as a fraction of the screen height. */
+    fun getTriggerY(): Float = prefs.getFloat("trigger_y", 0.35f).coerceIn(0f, 0.9f)
+
+    fun setTriggerPosition(left: Boolean, y: Float) {
+        prefs.edit {
+            putBoolean("trigger_left", left)
+            putFloat("trigger_y", y)
+        }
+    }
+
+    fun observe(listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener) =
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+
+    fun stopObserving(listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener) =
+        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+
     /** Multiplier for the slider's follow speed while a held key is still stepping. */
     fun getHoldFollowScale(): Float = prefs.getFloat(KEY_HOLD_FOLLOW_SCALE, 1f)
 

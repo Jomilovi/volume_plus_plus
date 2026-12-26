@@ -12,6 +12,7 @@ import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import com.volume_plus_plus.app.overlay.AppVolumeController
 import com.volume_plus_plus.app.overlay.MediaBooster
+import com.volume_plus_plus.app.overlay.FloatingTrigger
 import com.volume_plus_plus.app.overlay.OverlayController
 import com.volume_plus_plus.app.overlay.PanelLauncher
 import com.volume_plus_plus.app.overlay.StepHaptics
@@ -147,6 +148,8 @@ class VolumeKeyService : AccessibilityService() {
         powerUpAt = 0L
     }
 
+    private var trigger: FloatingTrigger? = null
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         // The setup checklist's most authoritative answer about this service: we are connected, so
@@ -173,6 +176,13 @@ class VolumeKeyService : AccessibilityService() {
         // Lent to the Quick Settings tile so a tile tap and a key press raise the same panel, backed
         // by the same per-app volume state, rather than two independent ones.
         overlay = OverlayController(this, volume).also { PanelLauncher.attach(it) }
+        trigger?.stop()
+        trigger = FloatingTrigger(
+            this,
+            onTap = { PanelLauncher.show(this) },
+            // Flagged as a repeat so a swipe can never climb into the volume booster.
+            onStep = { overlay?.adjustAndShow(it, fromAutoRepeat = true) },
+        ).also { it.start() }
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
@@ -302,6 +312,8 @@ class VolumeKeyService : AccessibilityService() {
         // Stop lending this controller before it's destroyed, so a tile tap builds a fresh one
         // instead of showing a panel through a torn-down object.
         PanelLauncher.detach()
+        trigger?.stop()
+        trigger = null
         overlay?.destroy()
         overlay = null
         appVolume?.destroy()

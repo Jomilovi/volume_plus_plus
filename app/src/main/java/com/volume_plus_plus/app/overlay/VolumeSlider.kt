@@ -342,6 +342,24 @@ class VolumeSlider(
             lineThumb -> drawLineThumbHorizontal(canvas)
             else -> drawFillPill(canvas)
         }
+        if (style.showPercent) drawPercentBadge(canvas)
+    }
+
+    private val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
+
+    /** The level on a dark chip, readable over any skin: at the top of a column, else at its end. */
+    private fun drawPercentBadge(canvas: Canvas) {
+        val text = Localization.strings.percent((level * 100).roundToInt())
+        badgePaint.textSize = dp(10f)
+        val textWidth = badgePaint.measureText(text)
+        val w = textWidth + dp(6f)
+        val h = dp(14f)
+        val left = if (vertical) (width - w) / 2f else width - w - dp(if (pillLabel) 22f else 2f)
+        val top = if (vertical) dp(2f) else (height - h) / 2f
+        badgePaint.color = 0x99000000.toInt()
+        canvas.drawRoundRect(left, top, left + w, top + h, h / 2, h / 2, badgePaint)
+        badgePaint.color = android.graphics.Color.WHITE
+        canvas.drawText(text, left + (w - textWidth) / 2f, top + h - dp(3.5f), badgePaint)
     }
 
     // ── PILL_LABEL (Android 15 sheet row): filled pill, icon + adaptive label, trailing dot ─────────

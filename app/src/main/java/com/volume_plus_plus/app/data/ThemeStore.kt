@@ -107,6 +107,7 @@ class ThemeStore(context: Context) {
             "legacy_version" to Type.TEXT,
             "seven_eight_version" to Type.TEXT,
             "apps_first" to Type.FLAG,
+            "show_percent" to Type.FLAG,
             "open_expanded" to Type.FLAG,
             "stream_order" to Type.TEXT,
             "hidden_streams" to Type.SET,
