@@ -410,6 +410,8 @@ private fun OverlaySetup(
         )
         StreamLayoutCard(prefs = prefs, enabled = styleEnabled)
         PanelGeometrySettings(prefs = prefs, enabled = styleEnabled)
+        PanelLookSettings(prefs = prefs, enabled = styleEnabled)
+        ThemeSettings(enabled = styleEnabled)
         // Only offered where the device has Live Caption at all — elsewhere the button would
         // toggle nothing, so there is nothing to switch on.
         if (hasLiveCaption) {

@@ -40,12 +40,14 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Toast
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.DrawableCompat
 import com.volume_plus_plus.app.R
 import com.volume_plus_plus.app.data.OverlayCustomizationPrefs
 import com.volume_plus_plus.app.data.OverlayPrefs
+import com.volume_plus_plus.app.data.PanelImage
 import com.volume_plus_plus.app.data.StreamRow
 import com.volume_plus_plus.app.data.arrangeStreams
 import com.volume_plus_plus.app.config.AppSettings
@@ -590,6 +592,7 @@ class OverlayController(
         if (!PrivilegedManager.isReady) {
             // The write needs the privileged backend, so with none bound the button lands the user
             // on the real toggle rather than flipping nothing.
+            Toast.makeText(context, strings.captionsNeedPrivilege, Toast.LENGTH_LONG).show()
             openCaptionSettings()
             return
         }
@@ -1634,7 +1637,7 @@ class OverlayController(
             setPadding(pad, pad, pad, pad)
             // The 7–8 panel has no collapsed form — its one surface is the expanded sheet, so it
             // carries the same opacity setting.
-            background = roundedBg(sheetSurfaceColor(), dp(style.containerCornerDp).toFloat())
+            background = panelBg(sheetSurfaceColor(), dp(style.containerCornerDp).toFloat())
             addView(
                 content,
                 FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT),
@@ -2071,9 +2074,11 @@ class OverlayController(
         // follows the editable icon tint so recolouring "icons" visibly affects it (the real panel used
         // an accent tint here, but tying it to the icon colour makes that control meaningful). On the
         // Android 13–15 skin the "Active mode icon" override (modeIconColor), when set, wins instead.
+        val look = prefs.getPanelLook()
+        val combine = look.combine && look.sliderBackground && !callMode
         val ring = ImageView(context).apply {
             val p = dp(15); setPadding(p, p, p, p)
-            background = roundedBg(style.containerColor, corner)
+            background = if (combine) panelBg(style.containerColor, corner, corner, 0f, 0f) else cardBg(corner)
             setOnClickListener {
                 if (isEditor()) return@setOnClickListener // visual-only preview
                 armAutoHide() // interacting keeps the panel alive
@@ -2087,14 +2092,14 @@ class OverlayController(
         refreshRingerViews()
         container.addView(
             ring,
-            LinearLayout.LayoutParams(colW, colW).apply { bottomMargin = dp(style.spacingDp) },
+            LinearLayout.LayoutParams(colW, colW).apply { bottomMargin = if (combine) 0 else dp(style.spacingDp) },
         )
 
         // Slider card: the stream column(s) + divider + tune footer.
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            background = roundedBg(style.containerColor, corner)
+            background = if (combine) panelBg(style.containerColor, 0f, 0f, corner, corner) else cardBg(corner)
         }
 
         val mediaIcon = ImageView(context).apply { val p = dp(10); setPadding(p, p, p, p) }
@@ -2233,6 +2238,27 @@ class OverlayController(
     /** The sheet's backdrop colour with this style's sheet opacity (set in the colour editor)
      *  applied. Only the surface goes translucent — [style]'s colours stay untouched, so icon tints
      *  and child cards drawn from them keep full opacity. */
+    /** A panel surface painted with the user's background settings. */
+    private fun panelBg(color: Int, tl: Float, tr: Float, br: Float, bl: Float): Drawable {
+        val look = prefs.getPanelLook()
+        return PanelDrawable(
+            radii = floatArrayOf(tl, tl, tr, tr, br, br, bl, bl),
+            color = color,
+            gradientEnd = if (look.gradient) style.secondaryContainerColor else null,
+            image = if (look.useImage) PanelImage.load(context) else null,
+            tint = look.tint,
+            opacity = look.opacity,
+            borderColor = style.accentColor,
+            borderWidth = dp(1) * look.borderDp,
+        )
+    }
+
+    private fun panelBg(color: Int, radius: Float) = panelBg(color, radius, radius, radius, radius)
+
+    /** The card behind the collapsed panel's sliders, or null when the user switched it off. */
+    private fun cardBg(radius: Float): Drawable? =
+        if (prefs.getPanelLook().sliderBackground) panelBg(style.containerColor, radius) else null
+
     private fun sheetSurfaceColor() = fade(style.containerColor, sheetCustomization().sheetOpacity)
 
     // ── Android 9–11: expanded bottom "Sound" sheet ───────────────────────────────────────────────
@@ -2242,9 +2268,9 @@ class OverlayController(
         val corner = dp(20).toFloat()
         // The edge the sheet docks to stays square; the others round. Centred = all four rounded.
         background = when (sheetDock()) {
-            SheetPosition.TOP -> roundedBg(sheetSurfaceColor(), 0f, 0f, corner, corner)
-            SheetPosition.CENTRE -> roundedBg(sheetSurfaceColor(), corner)
-            else -> roundedBg(sheetSurfaceColor(), corner, corner, 0f, 0f)
+            SheetPosition.TOP -> panelBg(sheetSurfaceColor(), 0f, 0f, corner, corner)
+            SheetPosition.CENTRE -> panelBg(sheetSurfaceColor(), corner)
+            else -> panelBg(sheetSurfaceColor(), corner, corner, 0f, 0f)
         }
         setPadding(0, dp(10), 0, dp(16))
     }
@@ -3396,7 +3422,7 @@ class OverlayController(
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            background = roundedBg(style.containerColor, corner)
+            background = cardBg(corner)
             setPadding(0, dp(8), 0, 0)
             // Animate the ringer modes appearing/disappearing (and the card/window resizing to fit).
             layoutTransition = LayoutTransition().apply {
@@ -3528,6 +3554,13 @@ class OverlayController(
             },
         )
         row.addView(card, LinearLayout.LayoutParams(cardW, LinearLayout.LayoutParams.WRAP_CONTENT))
+        // "Combine backgrounds": one continuous surface behind both columns.
+        if (prefs.getPanelLook().combine) {
+            row.background = cardBg(corner)
+            card.background = null
+            mediaCard.background = null
+            (mediaCard.layoutParams as LinearLayout.LayoutParams).marginEnd = 0
+        }
         // Both columns exist now, so the focused one can take the accent.
         applyCallFocus()
         container.addView(
@@ -3549,7 +3582,7 @@ class OverlayController(
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            background = roundedBg(style.containerColor, corner)
+            background = cardBg(corner)
             // Asymmetric on purpose. The stock card reserves far more room above its slider than
             // below — 75px against 18px on the 420dpi Android 13 AVD this was measured from, so ~28dp
             // over ~7dp — which is what lifts the media pill's crown clear of the track while its foot

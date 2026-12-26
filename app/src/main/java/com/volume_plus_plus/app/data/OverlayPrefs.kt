@@ -176,12 +176,12 @@ class OverlayPrefs(context: Context) {
     fun getPanelGeometry(): PanelGeometry {
         val d = PanelGeometry()
         return PanelGeometry(
-            barWidth = prefs.getFloat("geo_bar_width", d.barWidth),
-            barHeight = prefs.getFloat("geo_bar_height", d.barHeight),
-            rowHeight = prefs.getFloat("geo_row_height", d.rowHeight),
-            edgeMarginDp = prefs.getFloat("geo_edge_margin", d.edgeMarginDp),
-            cornerDp = prefs.getFloat("geo_corner", d.cornerDp),
-            roundness = prefs.getFloat("geo_roundness", d.roundness),
+            barWidth = prefs.getFloat("geo_bar_width", d.barWidth).coerceIn(0.8f, 1.6f),
+            barHeight = prefs.getFloat("geo_bar_height", d.barHeight).coerceIn(0.6f, 1.5f),
+            rowHeight = prefs.getFloat("geo_row_height", d.rowHeight).coerceIn(0.8f, 1.4f),
+            edgeMarginDp = prefs.getFloat("geo_edge_margin", d.edgeMarginDp).coerceIn(0f, 48f),
+            cornerDp = prefs.getFloat("geo_corner", d.cornerDp).coerceIn(0f, 40f),
+            roundness = prefs.getFloat("geo_roundness", d.roundness).coerceIn(0f, 1f),
         )
     }
 
@@ -193,6 +193,31 @@ class OverlayPrefs(context: Context) {
             putFloat("geo_edge_margin", g.edgeMarginDp)
             putFloat("geo_corner", g.cornerDp)
             putFloat("geo_roundness", g.roundness)
+        }
+    }
+
+    fun getPanelLook(): PanelLook {
+        val d = PanelLook()
+        return PanelLook(
+            sliderBackground = prefs.getBoolean("look_slider_bg", d.sliderBackground),
+            combine = prefs.getBoolean("look_combine", d.combine),
+            useImage = prefs.getBoolean("look_image", d.useImage),
+            gradient = prefs.getBoolean("look_gradient", d.gradient),
+            tint = prefs.getFloat("look_tint", d.tint).coerceIn(0f, 1f),
+            opacity = prefs.getFloat("look_opacity", d.opacity).coerceIn(0.2f, 1f),
+            borderDp = prefs.getFloat("look_border", d.borderDp).coerceIn(0f, 6f),
+        )
+    }
+
+    fun setPanelLook(look: PanelLook) {
+        prefs.edit {
+            putBoolean("look_slider_bg", look.sliderBackground)
+            putBoolean("look_combine", look.combine)
+            putBoolean("look_image", look.useImage)
+            putBoolean("look_gradient", look.gradient)
+            putFloat("look_tint", look.tint)
+            putFloat("look_opacity", look.opacity)
+            putFloat("look_border", look.borderDp)
         }
     }
 
