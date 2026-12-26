@@ -22,7 +22,12 @@ jobs:
         run: |
           if [ -n "$KEYSTORE" ]; then
             mkdir -p ~/.android
-            echo "$KEYSTORE" | base64 -d > ~/.android/debug.keystore
+            # Phone copy/paste can add spaces or line breaks to the secret.
+            if ! printf '%s' "$KEYSTORE" | tr -d '[:space:]' | base64 -d > ~/.android/debug.keystore ||
+               ! keytool -list -keystore ~/.android/debug.keystore -storepass android >/dev/null; then
+              echo "::error::DEBUG_KEYSTORE_B64 is incomplete or altered. Paste the whole file again."
+              exit 1
+            fi
           fi
       - run: chmod +x gradlew && ./gradlew testDebugUnitTest assembleDebug
       - name: Publish release
