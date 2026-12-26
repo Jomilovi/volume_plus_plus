@@ -228,6 +228,14 @@ open class Strings {
         "A first volume-key press opens the full sheet — every stream and a slider per playing " +
             "app — instead of the compact panel."
 
+    open val geometryBarWidth get() = "Slider width (Android 12–16)"
+    open val geometryBarHeight get() = "Slider height"
+    open val geometryRowHeight get() = "Expanded row height"
+    open val geometryMargin get() = "Edge margin"
+    open val geometryCorner get() = "Panel corners"
+    open val geometryRoundness get() = "Slider roundness"
+    open val geometryReset get() = "Restore default size"
+
     open val overlayStreamsTitle get() = "Panel sliders"
     open val overlayStreamsDetail get() = "Show, hide and reorder the sliders of the expanded panel. Media always stays visible."
     open val overlayStreamsReset get() = "Restore default order"

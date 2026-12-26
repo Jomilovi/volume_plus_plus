@@ -192,6 +192,14 @@ object SpanishStrings : Strings() {
         "La primera pulsación de una tecla de volumen abre la hoja completa — cada canal y " +
             "un control por app en reproducción — en lugar del panel compacto."
 
+    override val geometryBarWidth get() = "Ancho de la barra (Android 12–16)"
+    override val geometryBarHeight get() = "Alto de la barra"
+    override val geometryRowHeight get() = "Alto de las filas expandidas"
+    override val geometryMargin get() = "Margen al borde"
+    override val geometryCorner get() = "Esquinas del panel"
+    override val geometryRoundness get() = "Redondez de las barras"
+    override val geometryReset get() = "Restaurar tamaño original"
+
     override val overlayStreamsTitle get() = "Controles del panel"
     override val overlayStreamsDetail get() = "Muestra, oculta y reordena los controles del panel expandido. Multimedia siempre queda visible."
     override val overlayStreamsReset get() = "Restaurar orden original"

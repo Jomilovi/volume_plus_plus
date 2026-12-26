@@ -1,9 +1,10 @@
 name: Build APK
 on:
   push:
+    branches: [main, personalizacion-sliders]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,8 +15,26 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      # A fixed signing key lets each new APK install over the previous one.
+      - name: Restore signing key
+        env:
+          KEYSTORE: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            mkdir -p ~/.android
+            echo "$KEYSTORE" | base64 -d > ~/.android/debug.keystore
+          fi
       - run: chmod +x gradlew && ./gradlew testDebugUnitTest assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: volume-plus-plus-debug
-          path: app/build/outputs/apk/debug/*.apk
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/*.apk "VolumePlusPlus-${GITHUB_RUN_NUMBER}.apk"
+          if gh release view "build-${GITHUB_RUN_NUMBER}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "build-${GITHUB_RUN_NUMBER}" "VolumePlusPlus-${GITHUB_RUN_NUMBER}.apk" --repo "$GITHUB_REPOSITORY" --clobber
+            exit 0
+          fi
+          gh release create "build-${GITHUB_RUN_NUMBER}" "VolumePlusPlus-${GITHUB_RUN_NUMBER}.apk" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "Volume++ personalizado #${GITHUB_RUN_NUMBER}" \
+            --notes "$(git log -1 --pretty=%s)"

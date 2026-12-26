@@ -173,6 +173,29 @@ class OverlayPrefs(context: Context) {
         }
     }
 
+    fun getPanelGeometry(): PanelGeometry {
+        val d = PanelGeometry()
+        return PanelGeometry(
+            barWidth = prefs.getFloat("geo_bar_width", d.barWidth),
+            barHeight = prefs.getFloat("geo_bar_height", d.barHeight),
+            rowHeight = prefs.getFloat("geo_row_height", d.rowHeight),
+            edgeMarginDp = prefs.getFloat("geo_edge_margin", d.edgeMarginDp),
+            cornerDp = prefs.getFloat("geo_corner", d.cornerDp),
+            roundness = prefs.getFloat("geo_roundness", d.roundness),
+        )
+    }
+
+    fun setPanelGeometry(g: PanelGeometry) {
+        prefs.edit {
+            putFloat("geo_bar_width", g.barWidth)
+            putFloat("geo_bar_height", g.barHeight)
+            putFloat("geo_row_height", g.rowHeight)
+            putFloat("geo_edge_margin", g.edgeMarginDp)
+            putFloat("geo_corner", g.cornerDp)
+            putFloat("geo_roundness", g.roundness)
+        }
+    }
+
     /** Multiplier for the slider's follow speed while a held key is still stepping. */
     fun getHoldFollowScale(): Float = prefs.getFloat(KEY_HOLD_FOLLOW_SCALE, 1f)
 

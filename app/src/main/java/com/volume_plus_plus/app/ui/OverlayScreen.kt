@@ -68,6 +68,7 @@ import com.volume_plus_plus.app.audio.BoostPolicy
 import com.volume_plus_plus.app.config.AppConfig
 import com.volume_plus_plus.app.data.OverlayCustomizationPrefs
 import com.volume_plus_plus.app.data.OverlayPrefs
+import com.volume_plus_plus.app.data.PanelGeometry
 import com.volume_plus_plus.app.data.StreamRow
 import com.volume_plus_plus.app.i18n.strings
 import com.volume_plus_plus.app.overlay.AppVolumeController
@@ -408,6 +409,7 @@ private fun OverlaySetup(
             },
         )
         StreamLayoutCard(prefs = prefs, enabled = styleEnabled)
+        PanelGeometrySettings(prefs = prefs, enabled = styleEnabled)
         // Only offered where the device has Live Caption at all — elsewhere the button would
         // toggle nothing, so there is nothing to switch on.
         if (hasLiveCaption) {
@@ -680,6 +682,51 @@ private fun SettingSlider(
  * animation driving it makes the row pulse — used to point the user at one specific setting.
  * [info] adds the ⓘ button that explains, in plain words, what the switch actually does.
  */
+/** Size, margin and corner sliders for the Android 12–16 panel. */
+@Composable
+private fun PanelGeometrySettings(prefs: OverlayPrefs, enabled: Boolean) {
+    val s = strings()
+    var g by remember { mutableStateOf(prefs.getPanelGeometry()) }
+
+    fun save(next: PanelGeometry) {
+        g = next
+        prefs.setPanelGeometry(next)
+    }
+
+    @Composable
+    fun item(
+        title: String,
+        value: Float,
+        range: ClosedFloatingPointRange<Float>,
+        percent: Boolean,
+        update: (Float) -> PanelGeometry,
+    ) {
+        SettingSlider(
+            title = title,
+            value = value,
+            valueRange = range,
+            steps = ((range.endInclusive - range.start) * if (percent) 100 else 1).toInt() - 1,
+            enabled = enabled,
+            valueText = if (percent) "${(value * 100).toInt()}%" else "${value.toInt()} dp",
+            onValueChange = { save(update(it)) },
+        )
+    }
+
+    item(s.geometryBarWidth, g.barWidth, 0.8f..1.6f, true) { g.copy(barWidth = it) }
+    item(s.geometryBarHeight, g.barHeight, 0.6f..1.5f, true) { g.copy(barHeight = it) }
+    item(s.geometryRowHeight, g.rowHeight, 0.8f..1.4f, true) { g.copy(rowHeight = it) }
+    item(s.geometryMargin, g.edgeMarginDp, 0f..48f, false) { g.copy(edgeMarginDp = it) }
+    item(s.geometryCorner, g.cornerDp, 0f..40f, false) { g.copy(cornerDp = it) }
+    item(s.geometryRoundness, g.roundness, 0f..1f, true) { g.copy(roundness = it) }
+    TextButton(
+        enabled = enabled,
+        onClick = { save(PanelGeometry()) },
+        modifier = Modifier.padding(horizontal = 20.dp),
+    ) {
+        Text(s.geometryReset)
+    }
+}
+
 /** Lets the user show, hide and reorder the stream sliders of the expanded panel. */
 @Composable
 private fun StreamLayoutCard(prefs: OverlayPrefs, enabled: Boolean) {

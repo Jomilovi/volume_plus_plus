@@ -229,7 +229,21 @@ class OverlayController(
             }
             else -> base
         }
-        return themed.applyColors(activeColors())
+        return applyGeometry(themed.applyColors(activeColors()))
+    }
+
+    private fun applyGeometry(style: OverlayStyle): OverlayStyle {
+        val skin = curSkin()
+        if (skin != OverlaySkin.ANDROID_13_14 && skin != OverlaySkin.MATERIAL_YOU) return style
+        val g = prefs.getPanelGeometry()
+        return style.copy(
+            pillThicknessDp = (style.pillThicknessDp * g.barWidth).roundToInt(),
+            barHeightDp = (style.barHeightDp * g.barHeight).roundToInt(),
+            rowHeightDp = (style.rowHeightDp * g.rowHeight).roundToInt(),
+            edgeMarginDp = g.edgeMarginDp.roundToInt(),
+            containerCornerDp = g.cornerDp.roundToInt(),
+            pillCornerFraction = style.pillCornerFraction * g.roundness,
+        )
     }
 
     /** The full-screen transparent scrim added to the window manager; catches off-panel taps. */
@@ -547,7 +561,16 @@ class OverlayController(
         // Opt-in: off unless the user asked for the button in the Overlay settings.
         prefs.isLiveCaptionButtonEnabled() &&
             liveCaptionAvailable(context) &&
-            captionManager?.isSystemAudioCaptioningUiEnabled == true
+            // Recent Android versions can refuse this read to the app (SecurityException).
+            runCatching { captionManager?.isSystemAudioCaptioningUiEnabled == true }.getOrDefault(true)
+
+    /** Last state written by this panel, used when Android refuses to let the app read it. */
+    private var captionsLastSet = false
+
+    private fun captionsEnabled(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            runCatching { captionManager?.isSystemAudioCaptioningEnabled == true }
+                .getOrDefault(captionsLastSet)
 
     /** The Live Caption toggle button, or null where the device (or the user's icon pref) lacks it. */
     private fun makeCaptionButton(): ImageView? {
@@ -571,12 +594,17 @@ class OverlayController(
             return
         }
         scope.launch {
-            val next = captionManager?.isSystemAudioCaptioningEnabled != true
+            val next = !captionsEnabled()
             // A delivered write retints on the spot; anything else (a bound service still running
             // code from before this feature existed drops the unknown transaction silently) falls
             // back to the real toggle rather than leaving a button that does nothing.
-            if (PrivilegedManager.setCaptionsEnabled(next)) refreshCaptionButton()
-            else openCaptionSettings()
+            val written = runCatching { PrivilegedManager.setCaptionsEnabled(next) }.getOrDefault(false)
+            if (written) {
+                captionsLastSet = next
+                refreshCaptionButton()
+            } else {
+                openCaptionSettings()
+            }
         }
     }
 
@@ -584,8 +612,7 @@ class OverlayController(
      *  Live Caption is on — the accent tint alone read as nearly unchanged against the icon tint. */
     private fun refreshCaptionButton() {
         val btn = captionButton ?: return
-        val on = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            captionManager?.isSystemAudioCaptioningEnabled == true
+        val on = captionsEnabled()
         btn.setImageDrawable(captionIcon(on))
     }
 
@@ -2803,7 +2830,7 @@ class OverlayController(
     private fun inactiveIconColor(): Int = if (isDark()) style.accentColor else style.iconTint
 
     private fun pillRowParams() =
-        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52)).apply { bottomMargin = dp(10) }
+        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(style.rowHeightDp)).apply { bottomMargin = dp(10) }
 
     /** Build one Android 15 filled-pill stream row. [afterChange] runs after each volume change (used
      *  by Ring to refresh Notification availability); STREAM_MUSIC is captured as the media slider. */
@@ -2849,7 +2876,7 @@ class OverlayController(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        row.addView(callPill, LinearLayout.LayoutParams(0, dp(52), 1f))
+        row.addView(callPill, LinearLayout.LayoutParams(0, dp(style.rowHeightDp), 1f))
         val chevron = ImageView(context).apply {
             // The disc is the pill fill, which is what stock draws it in (#495D92 light / #B2C5FF dark,
             // the same colour the rows fill with) — not [accentColor], which this sheet pins to its
@@ -2898,7 +2925,7 @@ class OverlayController(
             }
                 .apply {
                     level = appVolume.volumeFor(app.pkg)
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52))
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(style.rowHeightDp))
                         .apply { bottomMargin = dp(10) }
                 }
         }
@@ -3450,7 +3477,7 @@ class OverlayController(
         if (callMode) callColumnSlider = slider
         card.addView(
             slider,
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(188)).apply { topMargin = dp(30) },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(style.barHeightDp)).apply { topMargin = dp(30) },
         )
 
         // Android 12–15's overflow: a three-dot button on the card's own background. Its own editable
@@ -3559,7 +3586,7 @@ class OverlayController(
             }
         secondarySlider = slider
         mediaColumnSlider = slider
-        card.addView(slider, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(188)))
+        card.addView(slider, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(style.barHeightDp)))
         return card
     }
 

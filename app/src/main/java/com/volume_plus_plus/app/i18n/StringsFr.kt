@@ -197,6 +197,14 @@ object FrenchStrings : Strings() {
         "Une première pression sur une touche de volume ouvre le panneau complet — chaque " +
             "flux et un curseur par application en cours de lecture — au lieu du panneau compact."
 
+    override val geometryBarWidth get() = "Largeur du curseur (Android 12–16)"
+    override val geometryBarHeight get() = "Hauteur du curseur"
+    override val geometryRowHeight get() = "Hauteur des lignes dépliées"
+    override val geometryMargin get() = "Marge au bord"
+    override val geometryCorner get() = "Coins du panneau"
+    override val geometryRoundness get() = "Arrondi des curseurs"
+    override val geometryReset get() = "Rétablir la taille"
+
     override val overlayStreamsTitle get() = "Curseurs du panneau"
     override val overlayStreamsDetail get() = "Afficher, masquer et réordonner les curseurs du panneau déplié. Le média reste toujours visible."
     override val overlayStreamsReset get() = "Rétablir l'ordre d'origine"

@@ -193,6 +193,9 @@ data class OverlayStyle(
      * Android 15 dark sheet pins it to its own reference blue (see [withAndroid15SheetDark]).
      */
     val settingsBorderColor: Int? = null,
+    /** Height of the collapsed vertical slider and of the expanded sheet's rows (Android 12–16). */
+    val barHeightDp: Int = 188,
+    val rowHeightDp: Int = 52,
 )
 
 /**

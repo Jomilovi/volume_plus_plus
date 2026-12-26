@@ -197,6 +197,14 @@ object PortugueseStrings : Strings() {
         "O primeiro toque numa tecla de volume abre o painel completo — cada canal e um " +
             "controlo por app em reprodução — em vez do painel compacto."
 
+    override val geometryBarWidth get() = "Largura da barra (Android 12–16)"
+    override val geometryBarHeight get() = "Altura da barra"
+    override val geometryRowHeight get() = "Altura das linhas expandidas"
+    override val geometryMargin get() = "Margem da borda"
+    override val geometryCorner get() = "Cantos do painel"
+    override val geometryRoundness get() = "Arredondamento das barras"
+    override val geometryReset get() = "Repor o tamanho"
+
     override val overlayStreamsTitle get() = "Controlos do painel"
     override val overlayStreamsDetail get() = "Mostrar, ocultar e reordenar os controlos do painel expandido. O multimédia fica sempre visível."
     override val overlayStreamsReset get() = "Repor a ordem original"
