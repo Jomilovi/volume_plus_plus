@@ -47,7 +47,9 @@ import androidx.core.graphics.drawable.DrawableCompat
 import com.volume_plus_plus.app.R
 import com.volume_plus_plus.app.data.OverlayCustomizationPrefs
 import com.volume_plus_plus.app.data.OverlayPrefs
+import com.volume_plus_plus.app.data.BackdropEffect
 import com.volume_plus_plus.app.data.PanelImage
+import com.volume_plus_plus.app.data.PanelSurface
 import com.volume_plus_plus.app.data.StreamRow
 import com.volume_plus_plus.app.data.arrangeStreams
 import com.volume_plus_plus.app.config.AppSettings
@@ -232,7 +234,7 @@ class OverlayController(
             }
             else -> base
         }
-        return applyGeometry(themed.applyColors(activeColors())).copy(showPercent = prefs.isShowPercentEnabled())
+        return applyGeometry(themed.applyColors(activeColors())).copy(labelFormat = prefs.getVolumeLabelFormat())
     }
 
     private fun applyGeometry(style: OverlayStyle): OverlayStyle {
@@ -728,6 +730,7 @@ class OverlayController(
             parentView.addView(rebuilt, idx, lp)
             panel = rebuilt
             populate(rebuilt)
+            unclip(rebuilt)
         }
         // Editing the output surface: the picker layers over the sheet as a separate overlay, so rebuild
         // its card in place too (no fade — this is a live recolour, not an open/close) so its own colours
@@ -815,6 +818,7 @@ class OverlayController(
         generic78ChevronExpanded = null
         currentSig = null
         expanded = false // stock panel reopens collapsed
+        allStreams = false
         sheetCallOpen = false // and Android 16's call sheet reopens folded, on the call alone
         outputPicker = false
         ringerMenuOpen = false
@@ -859,9 +863,6 @@ class OverlayController(
                     .onSuccess { root = scrim; panel = panelView; currentSig = sig }
                     .onFailure { root = null; panel = null; currentSig = null }
             } else {
-                // Swallow taps on the panel's own empty areas so only genuinely-outside taps (which
-                // fall through to the full-screen touch-modal scrim) dismiss the overlay.
-                panelView.setOnTouchListener { _, _ -> true }
                 val scrim = FrameLayout(context).apply {
                     setOnTouchListener { _, _ -> dismissWithAnimation(); true }
                     addView(panelView, panelPlacement())
@@ -878,7 +879,8 @@ class OverlayController(
             it.translationX = 0f; it.translationY = 0f; it.alpha = 1f
         }
         dismissing = false
-        panel?.let { populate(it) }
+        panel?.let { populate(it); unclip(it) }
+        root?.let { it.clipChildren = false }
         hideSheetBehindOutputEditor()
         if (entering && liveEdit == null) panel?.let { animateEntrance(it) }
         armAutoHide()
@@ -1032,13 +1034,13 @@ class OverlayController(
         val host = preview?.host ?: return
         host.removeAllViews()
         val panelView = makeWindowContainer()
-        panelView.setOnTouchListener { _, _ -> true } // non-interactive preview
         host.addView(panelView, panelPlacement())
         disableForceDark(host)
         root = host
         panel = panelView
         dismissing = false
         populate(panelView)
+        unclip(host)
     }
 
     /**
@@ -1343,10 +1345,22 @@ class OverlayController(
     private fun mediaMutedIconRes() =
         if (isLegacy9()) R.drawable.ic_stream_media_off_9 else R.drawable.ic_stream_media_off
 
-    private fun makeWindowContainer(): ViewGroup = when {
-        isRichPanel() && expanded -> sheetContainer()
-        isRichPanel() -> collapsedColumn()
-        else -> genericContainer()
+    /** The window's content: a transparent shell holding the shortcut bar (if any) over the panel. */
+    private fun makeWindowContainer(): ViewGroup {
+        val body = when {
+            isRichPanel() && expanded -> sheetContainer()
+            isRichPanel() -> collapsedColumn()
+            else -> genericContainer()
+        }
+        // Taps on the panel's own empty areas must not count as outside taps.
+        body.setOnTouchListener { _, _ -> true }
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = if (isRichPanel() && !expanded) Gravity.END else Gravity.CENTER_HORIZONTAL
+            val width = if (isRichPanel() && !expanded) LinearLayout.LayoutParams.WRAP_CONTENT
+            else LinearLayout.LayoutParams.MATCH_PARENT
+            addView(body, LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
     }
 
     /**
@@ -1394,6 +1408,23 @@ class OverlayController(
             if (fullScreen) {
                 gravity = Gravity.TOP
                 y = 0
+            }
+            applyBackdrop(this)
+        }
+    }
+
+    private fun applyBackdrop(params: WindowManager.LayoutParams) {
+        val look = prefs.getPanelSurface()
+        when (look.backdrop) {
+            BackdropEffect.NONE -> Unit
+            BackdropEffect.DIM -> {
+                params.flags = params.flags or WindowManager.LayoutParams.FLAG_DIM_BEHIND
+                params.dimAmount = look.dimPct / 100f
+            }
+            // Android itself turns blur off in battery saver and on devices without support.
+            BackdropEffect.BLUR -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                params.flags = params.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+                params.blurBehindRadius = dp(look.blurDp)
             }
         }
     }
@@ -1593,7 +1624,22 @@ class OverlayController(
         return lp
     }
 
-    private fun populate(container: ViewGroup) {
+    /** Lets the background padding and glows paint past their views' bounds. */
+    private fun unclip(view: View) {
+        if (view !is ViewGroup || view is ScrollView) return
+        view.clipChildren = false
+        view.clipToPadding = false
+        for (i in 0 until view.childCount) unclip(view.getChildAt(i))
+    }
+
+    private fun populate(shell: ViewGroup) {
+        val container = shell.getChildAt(shell.childCount - 1) as ViewGroup
+        if (shell.childCount > 1) shell.removeViewAt(0)
+        shell.background = null
+        // The surface may have been moved to the shell last time; put it back before repopulating.
+        if (isRichPanel() && expanded) container.background = sheetBackground()
+        else if (!isRichPanel()) container.background = genericBackground()
+        else container.background = null
         mediaSlider = null // each path re-captures the live media slider it builds
         secondarySlider = null
         callColumnSlider = null
@@ -1613,6 +1659,182 @@ class OverlayController(
             isRichPanel() -> populate911Collapsed(container as LinearLayout)
             else -> populateGeneric(container as FrameLayout)
         }
+        val collapsed = isRichPanel() && !expanded
+        if (collapsed) addExpandButton(container as LinearLayout)
+        val look = prefs.getPanelSurface()
+        val corner = dp(style.containerCornerDp).toFloat()
+        if (collapsed && look.mergeContiguousPanels) {
+            clearSurfaces(container)
+            container.background = cardBg(corner)
+        }
+        val bar = makeShortcutBar() ?: return
+        if (look.mergeShortcutBgs) {
+            val surface = if (collapsed) cardBg(corner) else container.background
+            clearSurfaces(container)
+            shell.background = surface
+        } else {
+            bar.background = surfaceDrawable(
+                style.containerColor, floatArrayOf(corner, corner, corner, corner), look.shortcutCornerPct,
+            )
+        }
+        shell.addView(
+            bar, 0,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { if (!look.mergeShortcutBgs) bottomMargin = dp(8) },
+        )
+    }
+
+    private fun clearSurfaces(view: View) {
+        if (view.background is PanelSurfaceDrawable) view.background = null
+        if (view is ViewGroup) for (i in 0 until view.childCount) clearSurfaces(view.getChildAt(i))
+    }
+
+    // ── shortcut bar ────────────────────────────────────────────────────────────────────────────
+
+    private fun makeShortcutBar(): View? {
+        val apps = prefs.getShortcutPackages().mapNotNull { pkg ->
+            runCatching { pkg to context.packageManager.getApplicationIcon(pkg) }.getOrNull()
+        }
+        if (apps.isEmpty()) return null
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            val p = dp(4)
+            setPadding(p, p, p, p)
+            setOnTouchListener { _, _ -> true }
+            apps.forEach { (pkg, icon) ->
+                val button = ImageView(context).apply {
+                    setImageDrawable(icon)
+                    val inner = dp(5)
+                    setPadding(inner, inner, inner, inner)
+                    setOnClickListener {
+                        if (isEditor()) return@setOnClickListener
+                        val intent = context.packageManager.getLaunchIntentForPackage(pkg)
+                            ?: return@setOnClickListener
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        runCatching { context.startActivity(intent) }
+                        hide()
+                    }
+                }
+                addView(button, LinearLayout.LayoutParams(dp(46), dp(46)))
+            }
+        }
+    }
+
+    // ── all streams in the vertical panel (portrait) ────────────────────────────────────────────
+
+    /** Whether the collapsed panel is showing every stream instead of only the active one. */
+    private var allStreams = false
+
+    private fun showingAllStreams() = allStreams && curOrientation() == EditOrientation.PORTRAIT
+
+    /** Portrait only: a button on the panel's left side toggling active stream / all streams. */
+    private fun addExpandButton(container: LinearLayout) {
+        if (curOrientation() != EditOrientation.PORTRAIT) return
+        val column = collapsedColumn()
+        val children = (0 until container.childCount).map { container.getChildAt(it) }
+        container.removeAllViews()
+        children.forEach { column.addView(it) }
+        val button = ImageView(context).apply {
+            setImageDrawable(tintedIcon(R.drawable.ic_expand_up, style.iconTint))
+            rotation = if (allStreams) 90f else -90f
+            val p = dp(5)
+            setPadding(p, p, p, p)
+            background = cardBg(dp(17).toFloat())
+            setOnClickListener {
+                armAutoHide()
+                allStreams = !allStreams
+                val shell = container.parent as? ViewGroup ?: return@setOnClickListener
+                // Posted: the tapped button is itself removed by the rebuild.
+                shell.post {
+                    populate(shell)
+                    unclip(shell)
+                }
+            }
+        }
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        row.addView(button, LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(4) })
+        row.addView(column)
+        container.addView(row)
+    }
+
+    private data class StreamColumn(val type: Int, val icon: Int, val mutedIcon: Int?)
+
+    /** One vertical slider per stream, side by side, and the width the row needs. */
+    private fun allStreamsRow(cardW: Int): Pair<LinearLayout, Int> {
+        val streams = arrangedStreams(
+            listOf(
+                StreamRow.MEDIA to StreamColumn(
+                    AudioManager.STREAM_MUSIC, R.drawable.ic_stream_media, R.drawable.ic_stream_media_off,
+                ),
+                StreamRow.CALL to StreamColumn(AudioManager.STREAM_VOICE_CALL, R.drawable.ic_stream_call, null),
+                StreamRow.RING to StreamColumn(AudioManager.STREAM_RING, R.drawable.ic_stream_ring, null),
+                StreamRow.NOTIFICATION to StreamColumn(
+                    AudioManager.STREAM_NOTIFICATION, R.drawable.ic_stream_notification, null,
+                ),
+                StreamRow.ALARM to StreamColumn(AudioManager.STREAM_ALARM, R.drawable.ic_stream_alarm, null),
+            ),
+        )
+        // Narrow the columns if the row would not fit beside the expand button.
+        val available = context.resources.displayMetrics.widthPixels -
+            dp(40) - dp(style.edgeMarginDp) - dp(8)
+        val colW = minOf(cardW, available / streams.size.coerceAtLeast(1))
+        val thickness = ((colW - dp(6)) / (density * OVERLAY_SCALE)).toInt()
+        val columnStyle = if (thickness < style.pillThicknessDp) style.copy(pillThicknessDp = thickness) else style
+        val capsule = style.render == SliderRender.CAPSULE
+        val notificationHidden = StreamRow.NOTIFICATION in prefs.getHiddenStreams()
+        var notification: VolumeSlider? = null
+
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        streams.forEach { stream ->
+            val onFill = style.mediaIconColor ?: contrastOn(style.fillColor)
+            val slider = makeSlider(
+                icon = if (capsule) tintedIcon(stream.icon, onFill) else null,
+                glyph = null, label = null, chevron = ChevronDir.NONE, onChevron = {},
+                orientation = SliderOrientation.VERTICAL, fill = true, reserveTrailing = false,
+                mutedIcon = if (capsule) stream.mutedIcon?.let { tintedIcon(it, onFill) } else null,
+                capsuleFullTrack = isAndroid15Sheet(),
+                pickerTrackColor = if (!capsule || isAndroid15Sheet()) null else style.capsuleStickColor,
+                stream = stream.type,
+                sliderStyle = columnStyle,
+            ) { level ->
+                val tie = stream.type == AudioManager.STREAM_RING && notificationHidden
+                setStream(stream.type, level, tieNotification = tie)
+                if (stream.type == AudioManager.STREAM_RING) {
+                    notification?.level = streamLevel(AudioManager.STREAM_NOTIFICATION)
+                }
+            }
+            slider.level = streamLevel(stream.type)
+            if (stream.type == AudioManager.STREAM_NOTIFICATION) notification = slider
+            if (stream.type == keyStream()) mediaSlider = slider
+            else if (stream.type == AudioManager.STREAM_MUSIC) secondarySlider = slider
+
+            val column = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                addView(
+                    slider,
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        if (capsule) dp(style.barHeightDp) else dp(155),
+                    ),
+                )
+                if (!capsule) {
+                    val icon = ImageView(context).apply {
+                        setImageDrawable(tintedIcon(stream.icon))
+                        val p = dp(8)
+                        setPadding(p, p, p, p)
+                    }
+                    addView(icon, iconRowParams())
+                }
+            }
+            row.addView(column, LinearLayout.LayoutParams(colW, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+        return row to colW * streams.size
     }
 
     // ── generic renderer (Material You, Android 7–8) ──────────────────────────────────────────────
@@ -1638,9 +1860,6 @@ class OverlayController(
         return FrameLayout(context).apply {
             val pad = dp(style.containerPaddingDp)
             setPadding(pad, pad, pad, pad)
-            // The 7–8 panel has no collapsed form — its one surface is the expanded sheet, so it
-            // carries the same opacity setting.
-            background = panelBg(sheetSurfaceColor(), dp(style.containerCornerDp).toFloat())
             addView(
                 content,
                 FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT),
@@ -2046,7 +2265,9 @@ class OverlayController(
         tieCall: Boolean = false,
         afterChange: (() -> Unit)? = null,
         onChevron: () -> Unit,
-    ) = makeSlider(icon, glyph, label, chevron, onChevron, mutedIcon = mutedIcon, pressedHalo = true) { level ->
+    ) = makeSlider(
+        icon, glyph, label, chevron, onChevron, mutedIcon = mutedIcon, pressedHalo = true, stream = streamType,
+    ) { level ->
         setStream(streamType, level, tieNotification, tieCall)
         afterChange?.invoke()
     }.apply { level = streamLevel(streamType) }
@@ -2077,11 +2298,9 @@ class OverlayController(
         // follows the editable icon tint so recolouring "icons" visibly affects it (the real panel used
         // an accent tint here, but tying it to the icon colour makes that control meaningful). On the
         // Android 13–15 skin the "Active mode icon" override (modeIconColor), when set, wins instead.
-        val look = prefs.getPanelLook()
-        val combine = look.combine && look.sliderBackground && !callMode
         val ring = ImageView(context).apply {
             val p = dp(15); setPadding(p, p, p, p)
-            background = if (combine) panelBg(style.containerColor, corner, corner, 0f, 0f) else cardBg(corner)
+            background = cardBg(corner)
             setOnClickListener {
                 if (isEditor()) return@setOnClickListener // visual-only preview
                 armAutoHide() // interacting keeps the panel alive
@@ -2095,14 +2314,14 @@ class OverlayController(
         refreshRingerViews()
         container.addView(
             ring,
-            LinearLayout.LayoutParams(colW, colW).apply { bottomMargin = if (combine) 0 else dp(style.spacingDp) },
+            LinearLayout.LayoutParams(colW, colW).apply { bottomMargin = dp(style.spacingDp) },
         )
 
         // Slider card: the stream column(s) + divider + tune footer.
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            background = if (combine) panelBg(style.containerColor, 0f, 0f, corner, corner) else cardBg(corner)
+            background = cardBg(corner)
         }
 
         val mediaIcon = ImageView(context).apply { val p = dp(10); setPadding(p, p, p, p) }
@@ -2140,10 +2359,17 @@ class OverlayController(
         // Above the media slider, so the boost reads as sitting on top of it.
         addBoostBar(card, index = 0, vertical = true, showLabel = false)
 
-        if (callMode) {
+        var allWidth = 0
+        if (showingAllStreams()) {
+            val (row, width) = allStreamsRow(colW)
+            allWidth = width
+            card.addView(row, LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(12) })
+        } else if (callMode) {
             val call = makeSlider(
                 icon = null, glyph = null, label = null, chevron = ChevronDir.NONE, onChevron = {},
                 orientation = SliderOrientation.VERTICAL, fill = true, reserveTrailing = false,
+                stream = AudioManager.STREAM_VOICE_CALL,
             ) { level -> setStream(AudioManager.STREAM_VOICE_CALL, level) }
                 .apply {
                     level = streamLevel(AudioManager.STREAM_VOICE_CALL)
@@ -2187,7 +2413,8 @@ class OverlayController(
             )
             card.addView(mediaIcon, iconRowParams())
         }
-        legacyIconRefresh?.invoke()
+        if (showingAllStreams()) legacyIconRefresh = null
+        else legacyIconRefresh?.invoke()
 
         // Live Caption gets a centred row of its own under the slider icons — the card is only a
         // column wide, so splitting the tune footer would squeeze both buttons.
@@ -2216,7 +2443,10 @@ class OverlayController(
 
         container.addView(
             card,
-            LinearLayout.LayoutParams(if (callMode) colW * 2 else colW, LinearLayout.LayoutParams.WRAP_CONTENT),
+            LinearLayout.LayoutParams(
+                if (allWidth > 0) allWidth else if (callMode) colW * 2 else colW,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ),
         )
     }
 
@@ -2242,25 +2472,42 @@ class OverlayController(
      *  applied. Only the surface goes translucent — [style]'s colours stay untouched, so icon tints
      *  and child cards drawn from them keep full opacity. */
     /** A panel surface painted with the user's background settings. */
-    private fun panelBg(color: Int, tl: Float, tr: Float, br: Float, bl: Float): Drawable {
-        val look = prefs.getPanelLook()
-        return PanelDrawable(
-            radii = floatArrayOf(tl, tl, tr, tr, br, br, bl, bl),
-            color = color,
-            gradientEnd = if (look.gradient) style.secondaryContainerColor else null,
-            image = if (look.useImage) PanelImage.load(context) else null,
-            tint = look.tint,
-            opacity = look.opacity,
-            borderColor = style.accentColor,
-            borderWidth = dp(1) * look.borderDp,
+    private fun surfaceDrawable(color: Int, corners: FloatArray, cornerPct: Int): Drawable {
+        val look = prefs.getPanelSurface()
+        return PanelSurfaceDrawable(
+            look = look,
+            stockCorners = corners,
+            cornerPct = cornerPct,
+            baseColor = color,
+            gradientFallbackEnd = style.secondaryContainerColor,
+            accentColor = style.accentColor,
+            image = if (look.imageEnabled) PanelImage.load(context) else null,
+            density = density * OVERLAY_SCALE,
         )
     }
+
+    private fun panelBg(color: Int, tl: Float, tr: Float, br: Float, bl: Float): Drawable =
+        surfaceDrawable(color, floatArrayOf(tl, tr, br, bl), prefs.getPanelSurface().panelCornerPct)
 
     private fun panelBg(color: Int, radius: Float) = panelBg(color, radius, radius, radius, radius)
 
     /** The card behind the collapsed panel's sliders, or null when the user switched it off. */
     private fun cardBg(radius: Float): Drawable? =
-        if (prefs.getPanelLook().sliderBackground) panelBg(style.containerColor, radius) else null
+        if (prefs.getPanelSurface().sliderPanelBg) panelBg(style.containerColor, radius) else null
+
+    /** The edge the sheet docks to stays square; the others round. Centred = all four rounded. */
+    private fun sheetBackground(): Drawable {
+        val corner = dp(20).toFloat()
+        return when (sheetDock()) {
+            SheetPosition.TOP -> panelBg(sheetSurfaceColor(), 0f, 0f, corner, corner)
+            SheetPosition.CENTRE -> panelBg(sheetSurfaceColor(), corner)
+            else -> panelBg(sheetSurfaceColor(), corner, corner, 0f, 0f)
+        }
+    }
+
+    // The 7–8 panel has no collapsed form, so its one surface carries the sheet's opacity setting.
+    private fun genericBackground(): Drawable =
+        panelBg(sheetSurfaceColor(), dp(style.containerCornerDp).toFloat())
 
     private fun sheetSurfaceColor() = fade(style.containerColor, sheetCustomization().sheetOpacity)
 
@@ -2268,13 +2515,6 @@ class OverlayController(
 
     private fun sheetContainer() = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        val corner = dp(20).toFloat()
-        // The edge the sheet docks to stays square; the others round. Centred = all four rounded.
-        background = when (sheetDock()) {
-            SheetPosition.TOP -> panelBg(sheetSurfaceColor(), 0f, 0f, corner, corner)
-            SheetPosition.CENTRE -> panelBg(sheetSurfaceColor(), corner)
-            else -> panelBg(sheetSurfaceColor(), corner, corner, 0f, 0f)
-        }
         setPadding(0, dp(10), 0, dp(16))
     }
 
@@ -2391,7 +2631,8 @@ class OverlayController(
         // bars), so also subtract those insets — otherwise a tall sheet would push its title up under
         // the status bar (or, in the live-edit window, right off the top edge) and hide it.
         val bars = systemBarsHeight()
-        val maxH = (context.resources.displayMetrics.heightPixels - bars - dp(200)).coerceAtLeast(dp(140))
+        val maxH = (context.resources.displayMetrics.heightPixels - bars - dp(200) -
+            if (prefs.getShortcutPackages().isEmpty()) 0 else dp(62)).coerceAtLeast(dp(140))
         val scroll = object : ScrollView(context) {
             override fun onMeasure(widthSpec: Int, heightSpec: Int) {
                 super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(maxH, MeasureSpec.AT_MOST))
@@ -2430,6 +2671,7 @@ class OverlayController(
             icon = null, glyph = null, label = null, chevron = ChevronDir.NONE, onChevron = {},
             orientation = SliderOrientation.HORIZONTAL, fill = true, reserveTrailing = false,
             render = SliderRender.LINE_THUMB,
+            stream = streamType,
         ) { level ->
             val applied = setStream(streamType, level, tieNotification)
             refreshIcon(applied)
@@ -2877,6 +3119,7 @@ class OverlayController(
             render = SliderRender.PILL_LABEL, mutedIcon = mutedIconRes?.let { tintedIcon(it) },
             minNonZeroFillExtraDp = if (streamType == AudioManager.STREAM_MUSIC) 3f else 0f,
             fadeLabelWhileDragging = true,
+            stream = streamType,
         ) { level ->
             setStream(streamType, level)
             afterChange?.invoke()
@@ -3495,6 +3738,7 @@ class OverlayController(
             // Android 12-14's stick has its own colour, darker than the track grey the sheet rows use;
             // Android 15 has no stick (its track is the full pill) and keeps trackColor.
             pickerTrackColor = if (isAndroid15Sheet()) null else style.capsuleStickColor,
+            stream = mainStream,
         ) { level -> setStream(mainStream, level) }
             .apply {
                 onDragStateChange = { dragging ->
@@ -3502,12 +3746,21 @@ class OverlayController(
                 }
                 level = streamLevel(mainStream)
             }
-        mediaSlider = slider
-        if (callMode) callColumnSlider = slider
-        card.addView(
-            slider,
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(style.barHeightDp)).apply { topMargin = dp(30) },
-        )
+        var allWidth = 0
+        if (showingAllStreams()) {
+            val (row, width) = allStreamsRow(cardW)
+            allWidth = width
+            card.addView(row, LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(30) })
+        } else {
+            mediaSlider = slider
+            if (callMode) callColumnSlider = slider
+            card.addView(
+                slider,
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(style.barHeightDp))
+                    .apply { topMargin = dp(30) },
+            )
+        }
 
         // Android 12–15's overflow: a three-dot button on the card's own background. Its own editable
         // colour (overflowColor) when the user pins one, else the theme accent as before.
@@ -3522,6 +3775,12 @@ class OverlayController(
         makeCaptionButton()?.let {
             it.setPadding(dp(9), dp(4), dp(9), dp(12))
             card.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+
+        if (allWidth > 0) {
+            addBoostBar(card, index = 0, vertical = true, showLabel = false)
+            container.addView(card, LinearLayout.LayoutParams(allWidth, LinearLayout.LayoutParams.WRAP_CONTENT))
+            return
         }
 
         if (callMode && !prefs.isOpenExpandedEnabled()) {
@@ -3565,11 +3824,8 @@ class OverlayController(
             },
         )
         row.addView(card, LinearLayout.LayoutParams(cardW, LinearLayout.LayoutParams.WRAP_CONTENT))
-        // "Combine backgrounds": one continuous surface behind both columns.
-        if (prefs.getPanelLook().combine) {
-            row.background = cardBg(corner)
-            card.background = null
-            mediaCard.background = null
+        // Merged surfaces read as one, so the gap between the columns goes too.
+        if (prefs.getPanelSurface().mergeContiguousPanels) {
             (mediaCard.layoutParams as LinearLayout.LayoutParams).marginEnd = 0
         }
         // Both columns exist now, so the focused one can take the accent.
@@ -3823,10 +4079,12 @@ class OverlayController(
         // Editors are visual-only: every slider is built non-interactive so a drag never moves the
         // demo level (a tap still resolves to its colour via the editor's own hit-test layer).
         interactive: Boolean = !isEditor(),
+        stream: Int = AudioManager.STREAM_MUSIC,
+        sliderStyle: OverlayStyle = style,
         onChange: (Float) -> Unit,
     ) = VolumeSlider(
         context = context,
-        style = style,
+        style = sliderStyle,
         icon = icon,
         glyph = glyph,
         label = label,
@@ -3854,7 +4112,10 @@ class OverlayController(
         onTouchStart = { handler.removeCallbacks(hideRunnable) },
         onTouchEnd = { armAutoHide() },
         onChevronClick = onChevron,
-    )
+    ).also {
+        it.stepMin = streamMin(stream)
+        it.stepMax = audioManager.getStreamMaxVolume(stream)
+    }
 
     private fun setStream(
         streamType: Int,

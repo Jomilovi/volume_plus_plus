@@ -26,6 +26,11 @@ object PanelImage {
         return cached
     }
 
+    fun delete(context: Context) {
+        file(context).delete()
+        cached = null
+    }
+
     fun save(context: Context, uri: Uri): Boolean = runCatching {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

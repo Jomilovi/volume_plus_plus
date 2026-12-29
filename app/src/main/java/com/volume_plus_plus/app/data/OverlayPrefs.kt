@@ -196,35 +196,93 @@ class OverlayPrefs(context: Context) {
         }
     }
 
-    fun getPanelLook(): PanelLook {
-        val d = PanelLook()
-        return PanelLook(
-            sliderBackground = prefs.getBoolean("look_slider_bg", d.sliderBackground),
-            combine = prefs.getBoolean("look_combine", d.combine),
-            useImage = prefs.getBoolean("look_image", d.useImage),
-            gradient = prefs.getBoolean("look_gradient", d.gradient),
-            tint = prefs.getFloat("look_tint", d.tint).coerceIn(0f, 1f),
-            opacity = prefs.getFloat("look_opacity", d.opacity).coerceIn(0.2f, 1f),
-            borderDp = prefs.getFloat("look_border", d.borderDp).coerceIn(0f, 6f),
+    /** Surface settings. Anything not saved yet falls back to the earlier `look_*` keys. */
+    fun getPanelSurface(): PanelSurface {
+        val d = PanelSurface()
+        fun flag(key: String, old: String?, def: Boolean) =
+            prefs.getBoolean(key, old?.let { prefs.getBoolean(it, def) } ?: def)
+        fun int(key: String, def: Int, range: IntRange) = prefs.getInt(key, def).coerceIn(range)
+        val oldBorder = prefs.getFloat("look_border", 0f)
+        return PanelSurface(
+            sliderPanelBg = flag("slider_panel_bg", "look_slider_bg", d.sliderPanelBg),
+            mergeContiguousPanels = flag("merge_contiguous_panels", "look_combine", d.mergeContiguousPanels),
+            mergeShortcutBgs = flag("merge_shortcut_bgs", null, d.mergeShortcutBgs),
+            bgPaddingDp = int("bg_padding_dp", d.bgPaddingDp, 0..24),
+            panelCornerPct = int("panel_corner_radius_pct", d.panelCornerPct, -1..100),
+            shortcutCornerPct = int("shortcut_corner_radius_pct", d.shortcutCornerPct, 0..100),
+            surfaceColor = prefs.getInt("surface_color", d.surfaceColor),
+            gradientEnabled = flag("surface_gradient_enabled", "look_gradient", d.gradientEnabled),
+            gradientStart = prefs.getInt("surface_gradient_start", d.gradientStart),
+            gradientEnd = prefs.getInt("surface_gradient_end", d.gradientEnd),
+            gradientAngle = int("surface_gradient_angle", d.gradientAngle, 0..360),
+            alphaPct = int("surface_alpha_pct", (prefs.getFloat("look_opacity", 1f) * 100).toInt(), 0..100),
+            glowPct = int("surface_glow_pct", d.glowPct, 0..100),
+            imageEnabled = flag("bg_image_enabled", "look_image", d.imageEnabled),
+            imageScalePct = int("bg_image_scale_pct", d.imageScalePct, 10..300),
+            imageOffsetXPct = int("bg_image_offset_x_pct", d.imageOffsetXPct, -100..100),
+            imageOffsetYPct = int("bg_image_offset_y_pct", d.imageOffsetYPct, -100..100),
+            imageTintPct = int("bg_image_tint_pct", (prefs.getFloat("look_tint", 0.4f) * 100).toInt(), 0..100),
+            backdrop = BackdropEffect.entries.find { it.name == prefs.getString("backdrop_effect", null) }
+                ?: d.backdrop,
+            dimPct = int("backdrop_dim_pct", d.dimPct, 0..100),
+            blurDp = int("backdrop_blur_radius_dp", d.blurDp, 1..60),
+            borderEnabled = prefs.getBoolean("panel_border_enabled", oldBorder > 0f),
+            borderWidthDp = int("panel_border_width_dp", if (oldBorder > 0f) oldBorder.toInt() else 2, 1..6),
+            borderGlowPct = int("panel_border_glow_pct", d.borderGlowPct, 0..100),
         )
     }
 
-    fun setPanelLook(look: PanelLook) {
+    fun setPanelSurface(look: PanelSurface) {
         prefs.edit {
-            putBoolean("look_slider_bg", look.sliderBackground)
-            putBoolean("look_combine", look.combine)
-            putBoolean("look_image", look.useImage)
-            putBoolean("look_gradient", look.gradient)
-            putFloat("look_tint", look.tint)
-            putFloat("look_opacity", look.opacity)
-            putFloat("look_border", look.borderDp)
+            putBoolean("slider_panel_bg", look.sliderPanelBg)
+            putBoolean("merge_contiguous_panels", look.mergeContiguousPanels)
+            putBoolean("merge_shortcut_bgs", look.mergeShortcutBgs)
+            putInt("bg_padding_dp", look.bgPaddingDp)
+            putInt("panel_corner_radius_pct", look.panelCornerPct)
+            putInt("shortcut_corner_radius_pct", look.shortcutCornerPct)
+            putInt("surface_color", look.surfaceColor)
+            putBoolean("surface_gradient_enabled", look.gradientEnabled)
+            putInt("surface_gradient_start", look.gradientStart)
+            putInt("surface_gradient_end", look.gradientEnd)
+            putInt("surface_gradient_angle", look.gradientAngle)
+            putInt("surface_alpha_pct", look.alphaPct)
+            putInt("surface_glow_pct", look.glowPct)
+            putBoolean("bg_image_enabled", look.imageEnabled)
+            putInt("bg_image_scale_pct", look.imageScalePct)
+            putInt("bg_image_offset_x_pct", look.imageOffsetXPct)
+            putInt("bg_image_offset_y_pct", look.imageOffsetYPct)
+            putInt("bg_image_tint_pct", look.imageTintPct)
+            putString("backdrop_effect", look.backdrop.name)
+            putInt("backdrop_dim_pct", look.dimPct)
+            putInt("backdrop_blur_radius_dp", look.blurDp)
+            putBoolean("panel_border_enabled", look.borderEnabled)
+            putInt("panel_border_width_dp", look.borderWidthDp)
+            putInt("panel_border_glow_pct", look.borderGlowPct)
         }
     }
 
-    fun isShowPercentEnabled(): Boolean = prefs.getBoolean("show_percent", false)
+    fun getBgImageUri(): String? = prefs.getString("bg_image_uri", null)
 
-    fun setShowPercentEnabled(enabled: Boolean) {
-        prefs.edit { putBoolean("show_percent", enabled) }
+    fun setBgImageUri(uri: String?) {
+        prefs.edit { putString("bg_image_uri", uri) }
+    }
+
+    fun getVolumeLabelFormat(): VolumeLabelFormat {
+        val saved = prefs.getString("volume_label_format", null)
+        return VolumeLabelFormat.entries.find { it.name == saved }
+            ?: if (prefs.getBoolean("show_percent", false)) VolumeLabelFormat.PERCENT else VolumeLabelFormat.OFF
+    }
+
+    fun setVolumeLabelFormat(format: VolumeLabelFormat) {
+        prefs.edit { putString("volume_label_format", format.name) }
+    }
+
+    /** Packages on the shortcut bar, in the order chosen; at most [MAX_SHORTCUTS]. */
+    fun getShortcutPackages(): List<String> = prefs.getString("shortcut_packages", null)
+        .orEmpty().split(',').filter { it.isNotBlank() }.take(MAX_SHORTCUTS)
+
+    fun setShortcutPackages(packages: List<String>) {
+        prefs.edit { putString("shortcut_packages", packages.take(MAX_SHORTCUTS).joinToString(",")) }
     }
 
     // ── floating trigger ────────────────────────────────────────────────────────────────────────
@@ -292,28 +350,30 @@ class OverlayPrefs(context: Context) {
         prefs.edit().putFloat(KEY_HOLD_STEP_HAPTIC_INTENSITY, intensity.coerceIn(MIN_HAPTIC_INTENSITY, MAX_HAPTIC_INTENSITY)).apply()
     }
 
-    private companion object {
-        const val KEY_SKIN = "skin"
-        const val KEY_ICON_SET = "icon_set"
-        const val KEY_LEGACY_VERSION = "legacy_version"
-        const val KEY_SEVEN_EIGHT_VERSION = "seven_eight_version"
-        const val KEY_SYSTEM_VOLUME_PANEL = "system_volume_panel"
-        const val KEY_SETTINGS_OPENS_APP = "settings_opens_app"
-        const val KEY_OPEN_EXPANDED = "open_expanded"
-        const val KEY_LIVE_CAPTION_BUTTON = "live_caption_button"
-        const val KEY_APPS_FIRST = "apps_first"
-        const val KEY_STREAM_ORDER = "stream_order"
-        const val KEY_HIDDEN_STREAMS = "hidden_streams"
-        const val KEY_REMEMBER_APP_VOLUMES = "remember_app_volumes"
-        const val KEY_MEDIA_BOOST = "media_boost"
-        const val KEY_MEDIA_BOOST_MAX_STEPS = "media_boost_max_steps"
-        const val KEY_HOLD_FOLLOW_SCALE = "hold_follow_scale"
-        const val KEY_HOLD_SETTLE_SCALE = "hold_settle_scale"
-        const val KEY_HOLD_STEP_HAPTICS = "hold_step_haptics"
-        const val KEY_HOLD_STEP_HAPTIC_INTENSITY = "hold_step_haptic_intensity"
-        const val MIN_HOLD_SCALE = 0.5f
-        const val MAX_HOLD_SCALE = 2.0f
-        const val MIN_HAPTIC_INTENSITY = 0.5f
-        const val MAX_HAPTIC_INTENSITY = 2.0f
+    companion object {
+        const val MAX_SHORTCUTS = 5
+
+        private const val KEY_SKIN = "skin"
+        private const val KEY_ICON_SET = "icon_set"
+        private const val KEY_LEGACY_VERSION = "legacy_version"
+        private const val KEY_SEVEN_EIGHT_VERSION = "seven_eight_version"
+        private const val KEY_SYSTEM_VOLUME_PANEL = "system_volume_panel"
+        private const val KEY_SETTINGS_OPENS_APP = "settings_opens_app"
+        private const val KEY_OPEN_EXPANDED = "open_expanded"
+        private const val KEY_LIVE_CAPTION_BUTTON = "live_caption_button"
+        private const val KEY_APPS_FIRST = "apps_first"
+        private const val KEY_STREAM_ORDER = "stream_order"
+        private const val KEY_HIDDEN_STREAMS = "hidden_streams"
+        private const val KEY_REMEMBER_APP_VOLUMES = "remember_app_volumes"
+        private const val KEY_MEDIA_BOOST = "media_boost"
+        private const val KEY_MEDIA_BOOST_MAX_STEPS = "media_boost_max_steps"
+        private const val KEY_HOLD_FOLLOW_SCALE = "hold_follow_scale"
+        private const val KEY_HOLD_SETTLE_SCALE = "hold_settle_scale"
+        private const val KEY_HOLD_STEP_HAPTICS = "hold_step_haptics"
+        private const val KEY_HOLD_STEP_HAPTIC_INTENSITY = "hold_step_haptic_intensity"
+        private const val MIN_HOLD_SCALE = 0.5f
+        private const val MAX_HOLD_SCALE = 2.0f
+        private const val MIN_HAPTIC_INTENSITY = 0.5f
+        private const val MAX_HAPTIC_INTENSITY = 2.0f
     }
 }

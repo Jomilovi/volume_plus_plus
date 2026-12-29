@@ -3,7 +3,6 @@ package com.volume_plus_plus.app.ui
 import android.app.Activity
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,8 +12,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,13 +20,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.volume_plus_plus.app.data.OverlayPrefs
-import com.volume_plus_plus.app.data.PanelImage
-import com.volume_plus_plus.app.data.PanelLook
 import com.volume_plus_plus.app.data.ThemeStore
 import com.volume_plus_plus.app.i18n.strings
 import java.text.SimpleDateFormat
@@ -43,73 +36,6 @@ private fun SettingsCard(content: @Composable () -> Unit) {
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
     ) {
         Column(modifier = Modifier.padding(14.dp)) { content() }
-    }
-}
-
-@Composable
-private fun Toggle(title: String, detail: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                detail,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
-    }
-}
-
-/** Panel backgrounds: visibility, combining, image texture, gradient, opacity and border. */
-@Composable
-fun PanelLookSettings(prefs: OverlayPrefs, enabled: Boolean) {
-    val s = strings()
-    val context = LocalContext.current
-    var look by remember { mutableStateOf(prefs.getPanelLook()) }
-    var hasImage by remember { mutableStateOf(PanelImage.exists(context)) }
-
-    fun save(next: PanelLook) {
-        look = next
-        prefs.setPanelLook(next)
-    }
-
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null && PanelImage.save(context, uri)) {
-            hasImage = true
-            save(look.copy(useImage = true))
-        }
-    }
-
-    @Composable
-    fun level(title: String, value: Float, range: ClosedFloatingPointRange<Float>, label: String, update: (Float) -> PanelLook) {
-        Text("$title: $label")
-        Slider(value = value, onValueChange = { save(update(it)) }, valueRange = range, enabled = enabled)
-    }
-
-    SettingsCard {
-        Toggle(s.lookSliderBg, s.lookSliderBgDetail, look.sliderBackground, enabled) {
-            save(look.copy(sliderBackground = it))
-        }
-        Toggle(s.lookCombine, s.lookCombineDetail, look.combine, enabled) { save(look.copy(combine = it)) }
-        Toggle(s.lookImage, s.lookImageDetail, look.useImage, enabled) {
-            save(look.copy(useImage = it))
-            if (it && !hasImage) {
-                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }
-        }
-        if (look.useImage) {
-            TextButton(
-                enabled = enabled,
-                onClick = {
-                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                },
-            ) { Text(s.lookPickImage) }
-            level(s.lookTint, look.tint, 0f..1f, "${(look.tint * 100).toInt()}%") { look.copy(tint = it) }
-        }
-        Toggle(s.lookGradient, s.lookGradientDetail, look.gradient, enabled) { save(look.copy(gradient = it)) }
-        level(s.lookOpacity, look.opacity, 0.2f..1f, "${(look.opacity * 100).toInt()}%") { look.copy(opacity = it) }
-        level(s.lookBorder, look.borderDp, 0f..6f, "%.1f dp".format(look.borderDp)) { look.copy(borderDp = it) }
     }
 }
 

@@ -92,11 +92,13 @@ class ThemeStore(context: Context) {
                 val number = json.getDouble(key).toFloat()
                 if (number.isFinite()) editor.putFloat(key, number.coerceIn(0f, 48f))
             }
+            Type.INT -> editor.putInt(key, json.getInt(key).coerceIn(-360, 360))
+            Type.COLOR -> editor.putInt(key, json.getInt(key))
             Type.SET -> editor.putStringSet(key, json.getString(key).split(',').toSet())
         }
     }
 
-    private enum class Type { TEXT, FLAG, NUMBER, SET }
+    private enum class Type { TEXT, FLAG, NUMBER, INT, COLOR, SET }
 
     private companion object {
         const val MARKER = "volumepp-theme"
@@ -124,6 +126,32 @@ class ThemeStore(context: Context) {
             "look_tint" to Type.NUMBER,
             "look_opacity" to Type.NUMBER,
             "look_border" to Type.NUMBER,
+            "slider_panel_bg" to Type.FLAG,
+            "merge_contiguous_panels" to Type.FLAG,
+            "merge_shortcut_bgs" to Type.FLAG,
+            "surface_gradient_enabled" to Type.FLAG,
+            "bg_image_enabled" to Type.FLAG,
+            "panel_border_enabled" to Type.FLAG,
+            "bg_padding_dp" to Type.INT,
+            "panel_corner_radius_pct" to Type.INT,
+            "shortcut_corner_radius_pct" to Type.INT,
+            "surface_gradient_angle" to Type.INT,
+            "surface_alpha_pct" to Type.INT,
+            "surface_glow_pct" to Type.INT,
+            "bg_image_scale_pct" to Type.INT,
+            "bg_image_offset_x_pct" to Type.INT,
+            "bg_image_offset_y_pct" to Type.INT,
+            "bg_image_tint_pct" to Type.INT,
+            "backdrop_dim_pct" to Type.INT,
+            "backdrop_blur_radius_dp" to Type.INT,
+            "panel_border_width_dp" to Type.INT,
+            "panel_border_glow_pct" to Type.INT,
+            "surface_color" to Type.COLOR,
+            "surface_gradient_start" to Type.COLOR,
+            "surface_gradient_end" to Type.COLOR,
+            "backdrop_effect" to Type.TEXT,
+            "volume_label_format" to Type.TEXT,
+            "shortcut_packages" to Type.TEXT,
         )
     }
 }

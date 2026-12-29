@@ -28,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -110,11 +111,19 @@ fun OverlayScreen(
 ) {
     var editVersion by rememberSaveable { mutableStateOf<String?>(null) }
 
+    var surfaceOpen by rememberSaveable { mutableStateOf(false) }
+    if (surfaceOpen) {
+        BackHandler { surfaceOpen = false }
+        PanelSurfaceScreen(contentPadding = contentPadding, onBack = { surfaceOpen = false })
+        return
+    }
+
     val version = editVersion?.let { name -> runCatching { OverlayVersion.valueOf(name) }.getOrNull() }
     if (version == null) {
         OverlaySetup(
             contentPadding = contentPadding,
             onEdit = { editVersion = it.name },
+            onSurface = { surfaceOpen = true },
             highlightSystemVolumeSwitch = highlightSystemVolumeSwitch,
             onHighlightShown = onHighlightShown,
         )
@@ -183,6 +192,7 @@ fun OverlayScreen(
 private fun OverlaySetup(
     contentPadding: PaddingValues,
     onEdit: (OverlayVersion) -> Unit,
+    onSurface: () -> Unit,
     highlightSystemVolumeSwitch: Boolean,
     onHighlightShown: () -> Unit,
 ) {
@@ -404,8 +414,12 @@ private fun OverlaySetup(
         )
         StreamLayoutCard(prefs = prefs, enabled = styleEnabled)
         PanelGeometrySettings(prefs = prefs, enabled = styleEnabled)
-        PanelLookSettings(prefs = prefs, enabled = styleEnabled)
-        PercentAndTriggerSettings(prefs = prefs, enabled = styleEnabled)
+        FilledTonalButton(
+            onClick = onSurface,
+            enabled = styleEnabled,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+        ) { Text(s.surfaceTitle) }
+        TriggerSettings(prefs = prefs, enabled = styleEnabled)
         ThemeSettings(enabled = styleEnabled)
         // Only offered where the device has Live Caption at all — elsewhere the button would
         // toggle nothing, so there is nothing to switch on.

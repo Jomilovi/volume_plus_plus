@@ -21,11 +21,10 @@ import androidx.compose.ui.unit.dp
 import com.volume_plus_plus.app.data.OverlayPrefs
 import com.volume_plus_plus.app.i18n.strings
 
-/** The percentage switch and the floating trigger's settings. */
+/** The floating trigger's settings. */
 @Composable
-fun PercentAndTriggerSettings(prefs: OverlayPrefs, enabled: Boolean) {
+fun TriggerSettings(prefs: OverlayPrefs, enabled: Boolean) {
     val s = strings()
-    var percent by remember { mutableStateOf(prefs.isShowPercentEnabled()) }
     var trigger by remember { mutableStateOf(prefs.isTriggerEnabled()) }
     var size by remember { mutableStateOf(prefs.getTriggerSize()) }
     var opacity by remember { mutableStateOf(prefs.getTriggerOpacity()) }
@@ -35,17 +34,6 @@ fun PercentAndTriggerSettings(prefs: OverlayPrefs, enabled: Boolean) {
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(s.showPercent, modifier = Modifier.weight(1f))
-                Switch(
-                    checked = percent,
-                    enabled = enabled,
-                    onCheckedChange = {
-                        percent = it
-                        prefs.setShowPercentEnabled(it)
-                    },
-                )
-            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(s.triggerTitle)

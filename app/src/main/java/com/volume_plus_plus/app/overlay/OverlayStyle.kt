@@ -1,5 +1,6 @@
 package com.volume_plus_plus.app.overlay
 
+import com.volume_plus_plus.app.data.VolumeLabelFormat
 import android.graphics.Color
 
 /** The available overlay looks, each an accurate re-creation of a real volume panel. */
@@ -196,8 +197,8 @@ data class OverlayStyle(
     /** Height of the collapsed vertical slider and of the expanded sheet's rows (Android 12–16). */
     val barHeightDp: Int = 188,
     val rowHeightDp: Int = 52,
-    /** Draw the level as a percentage on every slider. */
-    val showPercent: Boolean = false,
+    /** What every slider writes over itself. */
+    val labelFormat: VolumeLabelFormat = VolumeLabelFormat.OFF,
 )
 
 /**

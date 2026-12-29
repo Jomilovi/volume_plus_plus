@@ -21,6 +21,8 @@ import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import androidx.core.content.ContextCompat
 import com.volume_plus_plus.app.R
+import com.volume_plus_plus.app.data.VolumeLabelFormat
+import com.volume_plus_plus.app.data.volumeLabel
 import com.volume_plus_plus.app.i18n.Localization
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -342,14 +344,25 @@ class VolumeSlider(
             lineThumb -> drawLineThumbHorizontal(canvas)
             else -> drawFillPill(canvas)
         }
-        if (style.showPercent) drawPercentBadge(canvas)
+        if (style.labelFormat != VolumeLabelFormat.OFF) drawLevelBadge(canvas)
     }
+
+    /** The stream's real index range, which the "X/Y" label counts in. */
+    var stepMin = 0
+    var stepMax = 15
+
+    private fun levelText(value: Float): String =
+        if (style.labelFormat == VolumeLabelFormat.FRACTION) {
+            volumeLabel(VolumeLabelFormat.FRACTION, value, stepMin, stepMax)
+        } else {
+            Localization.strings.percent((value * 100).roundToInt())
+        }
 
     private val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
 
     /** The level on a dark chip, readable over any skin: at the top of a column, else at its end. */
-    private fun drawPercentBadge(canvas: Canvas) {
-        val text = Localization.strings.percent((level * 100).roundToInt())
+    private fun drawLevelBadge(canvas: Canvas) {
+        val text = levelText(level)
         badgePaint.textSize = dp(10f)
         val textWidth = badgePaint.measureText(text)
         val w = textWidth + dp(6f)
@@ -437,7 +450,7 @@ class VolumeSlider(
         pillLabelPaint.textAlign = Paint.Align.CENTER
         // Measured against the localised full-scale label, so the reserved column is wide enough in
         // whatever language is active rather than only in English.
-        val leadColW = maxOf(iconSize, pillLabelPaint.measureText(Localization.strings.percent(100)))
+        val leadColW = maxOf(iconSize, pillLabelPaint.measureText(levelText(1f)))
         // Keep the icon pinned to the pill's left content edge while still reserving the wider
         // percentage column so the trailing label never shifts during the icon/percent crossfade.
         val leadCx = leadLeft + iconSize / 2f
@@ -460,7 +473,7 @@ class VolumeSlider(
                 pillLabelPaint.color = if (overFillLead) onFill else onTrack
                 pillLabelPaint.alpha = (dragProgress * 255).roundToInt()
                 canvas.drawText(
-                    Localization.strings.percent((level * 100).roundToInt()),
+                    levelText(level),
                     leadCx, percentBaseline, pillLabelPaint,
                 )
                 pillLabelPaint.alpha = 255
